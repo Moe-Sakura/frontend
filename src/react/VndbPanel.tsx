@@ -13,6 +13,7 @@ import { formatDate, formatDevStatus, formatPlatform, formatRelation, getDevStat
 import type { TranslateAllResult, VndbInfo } from '@/types/vndb'
 import { AlignLeft, ArrowLeftRight, Bot, Building2, CalendarDays, Clock3, ExternalLink, Gamepad2, GitBranch, Globe, ImageIcon, Languages, Link2, Monitor, Play, Quote, ShoppingCart, Star, Tag, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { workLanguage } from './workLanguage'
@@ -244,7 +245,9 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
           </div>}
         </LayerCard>}
       </div>
-      {image !== null && <VndbGallery images={gallery} index={image} onIndexChange={setImage} animations={animations} onClose={() => { setImage(null) }} />}
+      <AnimatePresence custom={animations}>
+        {image !== null && <VndbGallery images={gallery} index={image} onIndexChange={setImage} animations={animations} onClose={() => { setImage(null) }} />}
+      </AnimatePresence>
     </Dialog>
   )
 }

@@ -1,9 +1,19 @@
-/* 缩放进入 - 从 100% 缓慢放大到 115% */
-.kb-zoom-in {
-  animation: kb-zoom-in 12s ease-out forwards;
+:where(.toolbar-button, .fab-button, .nav-item, .search-submit, .sg-history li button) {
+  position: relative;
 }
-
-@keyframes kb-zoom-in {
-  0% { transform: scale(1); }
-  100% { transform: scale(1.15); }
+.sg-ripple {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.sg-ripple > span {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sg-dialog.sg-exiting { pointer-events: none; }
+[data-base-ui-portal] > [role="presentation"]:has(~ .sg-dialog.no-motion) {
+  transition: none;
 }

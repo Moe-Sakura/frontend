@@ -6,6 +6,7 @@ import { Link as KumoLink } from '@cloudflare/kumo/components/link'
 import { japaneseTextLang } from '@/utils/textLang'
 import { m } from '@/paraglide/messages.js'
 import * as motion from 'motion/react-m'
+import { enter } from './pageMotion'
 import { AlertTriangle, ArrowDown, Check, Circle, Copy, Crown, DollarSign, ExternalLink, FileText, Link, List, Star, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { CHANNEL_TAGS, getResultTagChipClass, getResultTagIcon, getResultTagLabel, METHOD_TAGS } from '@/config/resultTags'
@@ -108,11 +109,7 @@ export function Results({ platforms, complete, resultsPerPage, autoLoadMore, sho
         const recommendation = getRecommendText(platform.color)
 
         return (
-          <motion.article
-            initial={animations ? { opacity: 0, y: 8 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: animations ? 0.18 : 0, ease: 'easeOut' }}
-            key={platform.name}>
+          <motion.article key={platform.name} {...enter(animations)}>
             <LayerCard id={`platform-${platform.name}`} className={`result-card ${compactMode ? 'compact p-3' : 'p-4 sm:p-5 md:p-6'}`}>
             <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-border pb-3">
               <h2 className="min-w-0 break-words text-lg font-semibold sm:text-xl">

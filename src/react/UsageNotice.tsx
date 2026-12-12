@@ -5,6 +5,8 @@ import { m } from '@/paraglide/messages.js'
 import { GitPullRequestArrow, Info, Link2 } from 'lucide-react'
 import { USAGE_CALLOUTS, USAGE_FOOTER_CALLOUTS, USAGE_TIPS } from '@/config/usageNotice'
 import type { UsageCallout } from '@/config/usageNotice'
+import * as motion from 'motion/react-m'
+import { enter } from './pageMotion'
 import { RichText } from './RichText'
 import { FRIEND_LINKS, FRIEND_SUBMIT_URL, handleFriendLogoError } from '@/config/friendLinks'
 
@@ -16,9 +18,9 @@ function Callout({ callout }: { callout: UsageCallout }) {
   )
 }
 
-export function UsageNotice() {
+export function UsageNotice({ animations }: { animations: boolean }) {
   return (
-    <section className="home-information">
+    <motion.section className="home-information" {...enter(animations, 0, 0.18)}>
       <LayerCard className="usage-notice space-y-4 p-4 sm:p-6">
         <h2 className="mb-4 flex items-center gap-2 text-base font-semibold"><span className="section-icon grid size-8 place-items-center"><Info size={18} /></span>{m.usage()}</h2>
         {USAGE_CALLOUTS.map((callout) => <Callout key={callout.key} callout={callout} />)}
@@ -44,6 +46,6 @@ export function UsageNotice() {
           </KumoLink>)}
         </div>
       </LayerCard>}
-    </section>
+    </motion.section>
   )
 }

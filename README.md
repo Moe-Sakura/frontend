@@ -4,8 +4,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![React 19](https://img.shields.io/badge/React-19-149eca.svg)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.1-38bdf8.svg)](https://tailwindcss.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue.svg)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.3-38bdf8.svg)](https://tailwindcss.com/)
 
 🌐 **在线访问**: [searchgal.top](https://www.searchgal.top)
 
@@ -26,7 +26,7 @@
 
 ### 核心框架
 - **React 19 + React Router 8** - 客户端单页应用
-- **Motion** - 结果卡和面板入场动画
+- **Motion** - 首页入场、背景运镜、结果卡和弹窗进出动画，支持站内动效开关与系统减少动态效果设置
 - **Paraglide** - 简体中文、日语和英语，消息文件位于 `messages/`
 - **TypeScript 7** - 类型安全的 JavaScript 超集
 - **Vite 8** - 下一代前端构建工具

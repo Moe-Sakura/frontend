@@ -11,7 +11,9 @@ import { Toolbar } from '@cloudflare/kumo/components/toolbar'
 import { m } from '@/paraglide/messages.js'
 import { getLocale, getTextDirection, setLocale } from '@/paraglide/runtime.js'
 import { ArrowUp, Grid3X3, Download, Gamepad2, History, Info, Keyboard, MessageCircle, CornerDownLeft, Wrench, Search, Settings, Share2, ShoppingCart, X } from 'lucide-react'
-import { useReducedMotion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as motion from 'motion/react-m'
+import { enter, ripple, Wallpaper } from './pageMotion'
 import { useLocation, useNavigate } from 'react-router'
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { searchGameStream } from '@/api/search'
@@ -61,10 +63,16 @@ const modes = [
   { value: 'patch', label: m.patch_mode, Icon: Wrench },
 ] as const
 
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+function subscribeToMotion(change: () => void) {
+  motionPreference.addEventListener('change', change)
+  return () => motionPreference.removeEventListener('change', change)
+}
+
 export function SearchPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const reducedMotion = useReducedMotion()
+  const reducedMotion = useSyncExternalStore(subscribeToMotion, () => motionPreference.matches)
   const [locale, setAppLocale] = useState(getLocale)
   const params = new URLSearchParams(location.search)
   const sitePanel = readSitePanel(params)
@@ -321,10 +329,11 @@ export function SearchPage() {
   }
 
   return (
-    <div dir={getTextDirection(locale)} className="searchgal-provider min-h-screen relative" data-wallpaper={Boolean(background)} data-animations={animations ? 'on' : 'off'}>
+    <div dir={getTextDirection(locale)} className="searchgal-provider min-h-screen relative" data-wallpaper={Boolean(background)} data-animations={animations ? 'on' : 'off'}
+      onPointerDownCapture={animations ? ripple : undefined}>
       <div id="background-container" className="fixed inset-0 z-background overflow-hidden gpu-layer">
         <div id="background-pattern" className={`absolute inset-0 transition-opacity duration-800 ${background ? 'opacity-0' : ''}`} />
-        {background && <div className={`ken-burns absolute inset-0 bg-cover bg-center bg-no-repeat gpu-layer ${animations ? 'kb-zoom-in' : ''}`} style={{ backgroundImage: `url("${background}")` }} />}
+        {background && <Wallpaper key={background} url={background} animations={animations} />}
         <div className="wallpaper-overlay absolute inset-0 z-backdrop" />
       </div>
       <header className="app-header">
@@ -341,8 +350,8 @@ export function SearchPage() {
       <main className="app-main">
         <div className="search-region">
           <div className="search-content">
-            <h1 className="search-title">{m.site_title()}</h1>
-            <form className="search-form" onSubmit={(event) => {
+            <motion.h1 className="search-title" {...enter(animations, -20)}>{m.site_title()}</motion.h1>
+            <motion.form className="search-form" {...enter(animations)} onSubmit={(event) => {
               event.preventDefault()
               startSearch()
             }}>
@@ -376,26 +385,26 @@ export function SearchPage() {
                 <output className="tabular-nums text-muted-foreground">{state.progress.current}/{state.progress.total}</output>
                 <Button type="button" variant="secondary" size="sm" onClick={cancelSearch}>{m.cancel_search()}</Button>
               </div>}
-            </form>
-            <fieldset aria-label={m.search_mode()} className="min-w-0">
+            </motion.form>
+            <motion.fieldset {...enter(animations)} aria-label={m.search_mode()} className="min-w-0">
               <Tabs value={draft.mode} className="search-tabs" listClassName="mode-list" indicatorClassName="mode-indicator" onValueChange={(value) => {
                 if (value === 'game' || value === 'patch') { playSelect(); updateDraft({ ...draft, mode: value }) }
               }} tabs={modes.map(({ value, label, Icon }) => ({
                 value, className: 'search-tab', label: <span className="inline-flex items-center gap-1.5"><Icon size={16} />{label()}</span>,
               }))} />
-            </fieldset>
+            </motion.fieldset>
           </div>
           {state.error && <Banner role="alert" variant="error" description={state.error} action={
             <Banner.Action onClick={() => { startSearch(state.request ?? draft) }}>{m.retry_search()}</Banner.Action>
           } />}
         </div>
-        <UsageNotice />
+        <UsageNotice animations={animations} />
         <Results platforms={state.platforms} complete={state.status === 'complete'} animations={animations} {...settings} />
         <Toolbar orientation={horizontalTools ? 'horizontal' : 'vertical'} className="search-command-bar z-floating" aria-label={m.source_navigation()}>
           {state.platforms.size > 0 && <Toolbar.Button type="button" shape="square" className="fab-button" aria-label={m.back_top()} onClick={() => { window.scrollTo({ top: 0, behavior: animations ? 'smooth' : 'auto' }) }}><ArrowUp size={20} /></Toolbar.Button>}
           {state.platforms.size > 0 && <Popover open={navigationOpen} onOpenChange={setNavigationOpen}>
             <Popover.Trigger asChild><Toolbar.Button type="button" shape="square" className="fab-button nav-btn" aria-label={m.open_navigation()} id="platform-navigation"><Grid3X3 size={20} /></Toolbar.Button></Popover.Trigger>
-            <Popover.Content side="top" align="end" sideOffset={12} className="nav-panel z-floating flex max-h-[60dvh] w-72 max-w-[calc(100vw-2rem)] flex-col rounded-2xl">
+            <Popover.Content side="top" align="end" sideOffset={12} className={`${animations ? '' : 'no-motion'} nav-panel z-floating flex max-h-[60dvh] w-72 max-w-[calc(100vw-2rem)] flex-col rounded-2xl`}>
                 <div className="nav-header flex shrink-0 items-center gap-2 px-4 py-3">
                   <span className="section-icon grid size-8 place-items-center"><Grid3X3 size={16} /></span>
                   <div className="mr-auto">
@@ -404,14 +413,14 @@ export function SearchPage() {
                   </div>
                   <Button variant="ghost" shape="square" size="sm" aria-label={m.close()} onClick={() => { setNavigationOpen(false); document.getElementById('platform-navigation')?.focus() }}><X /></Button>
                 </div>
-                <ul className="custom-scrollbar min-h-0 space-y-1 overflow-y-auto p-2">{Array.from(state.platforms.values(), ({ name, items, color }) => {
+                <ul className="custom-scrollbar min-h-0 space-y-1 overflow-y-auto p-2">{Array.from(state.platforms.values(), ({ name, items, color }, index) => {
                   const Icon = getPlatformIconComponent(color)
-                  return <li key={name}>
+                  return <motion.li key={name} {...enter(animations, 8, Math.min(index, 8) * 0.03, 0.3)}>
                     <KumoLink variant="plain" className="nav-item flex items-center gap-3 rounded-xl px-3 py-2.5" href={`#platform-${encodeURIComponent(name)}`} onClick={() => { setNavigationOpen(false) }}>
                       <span className="section-icon grid size-8 shrink-0 place-items-center"><Icon size={14} /></span>
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span><Badge variant="blue">{items.length}</Badge>
                     </KumoLink>
-                  </li>
+                  </motion.li>
                 })}</ul>
             </Popover.Content>
           </Popover>}
@@ -424,57 +433,59 @@ export function SearchPage() {
           <LinkButton className="fab-button history-btn" to={panelTarget('history')} state={sitePanelState}
             data-panel-trigger="history" aria-label={m.open_history()}><History size={20} /></LinkButton>
         </Toolbar>
-        {panel && panel !== 'vndb' && panel !== 'purchase' && (
-          <Dialog
-            key={panel}
-            panel={panel}
-            actions={panel === 'settings' && <Button type="submit" form="site-settings" size="sm" variant="primary">{m.save_settings()}</Button>}
-            title={panelTitles[panel]()}
-            animations={animations}
-            onClose={closePanel}
-            getFallbackFocus={() => document.querySelector<HTMLElement>(`[data-panel-trigger="${panel}"]`)}
-          >
-            <Suspense fallback={<Loader size="sm" aria-label={m.loading()} />}>
-              {panel === 'settings' && (
-                <SettingsPanel locale={locale} onLocaleChange={(next) => {
-                  void Promise.resolve(setLocale(next, { reload: false })).then(() => { setAppLocale(next) })
-                }} settings={{ ...settings, customApi: draft.api }} appearance={appearance} onSave={(next, look) => {
-                  preferences.update(next)
-                  saveCustomCSS(next.customCSS)
-                  saveAppearance(look)
-                  setAppearance(look)
-                  updateDraft({ ...draft, api: next.customApi })
+        <AnimatePresence mode="wait" custom={animations}>
+          {panel && panel !== 'vndb' && panel !== 'purchase' && (
+            <Dialog
+              key={panel}
+              panel={panel}
+              actions={panel === 'settings' && <Button type="submit" form="site-settings" size="sm" variant="primary">{m.save_settings()}</Button>}
+              title={panelTitles[panel]()}
+              animations={animations}
+              onClose={closePanel}
+              getFallbackFocus={() => document.querySelector<HTMLElement>(`[data-panel-trigger="${panel}"]`)}
+            >
+              <Suspense fallback={<Loader size="sm" aria-label={m.loading()} />}>
+                {panel === 'settings' && (
+                  <SettingsPanel locale={locale} onLocaleChange={(next) => {
+                    void Promise.resolve(setLocale(next, { reload: false })).then(() => { setAppLocale(next) })
+                  }} settings={{ ...settings, customApi: draft.api }} appearance={appearance} onSave={(next, look) => {
+                    preferences.update(next)
+                    saveCustomCSS(next.customCSS)
+                    saveAppearance(look)
+                    setAppearance(look)
+                    updateDraft({ ...draft, api: next.customApi })
+                    closePanel()
+                  }} />
+                )}
+                {panel === 'history' && <HistoryPanel onSelect={({ query, mode }) => {
+                  updateDraft({ ...draft, query, mode })
                   closePanel()
-                }} />
-              )}
-              {panel === 'history' && <HistoryPanel onSelect={({ query, mode }) => {
-                updateDraft({ ...draft, query, mode })
-                closePanel()
-                window.requestAnimationFrame(() => inputRef.current?.focus())
-              }} />}
-              {panel === 'comments' && <CommentsPanel />}
-              {panel === 'keyboard' && <div className="max-h-[60dvh] space-y-4 px-5 py-4">{SHORTCUT_GROUPS.map(({ id, label, icon: GroupIcon, items }) => <section key={id}>
-                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"><GroupIcon size={12} />{label()}</h3>
-                <dl className="space-y-2">{items.map(({ key, label: action, icon: Icon, iconClass }) => <div key={key} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <dt className="flex items-center gap-2"><Icon size={14} className={iconClass} />{action()}</dt><dd><kbd className="inline-flex min-w-7 justify-center">{key}</kbd></dd>
-                </div>)}</dl>
-              </section>)}</div>}
-            </Suspense>
-          </Dialog>
-        )}
-        {panel === 'purchase' && work?.id && purchases && (
-          <Dialog panel="purchase" title={m.purchase_title()} animations={animations} onClose={closePanel}
-            getFallbackFocus={() => document.querySelector<HTMLElement>('[data-panel-trigger="purchase"]')}>
-            <Suspense fallback={<Loader size="sm" aria-label={m.loading()} />}>
-              <PurchasePanel workId={work.id} title={work.mainName} catalog={purchases} />
-            </Suspense>
-          </Dialog>
-        )}
-        {panel === 'vndb' && work && <Suspense fallback={<Loader size="sm" aria-label={m.loading()} />}>
-          <VndbPanel key={work.id ?? work.mainName} work={work} animations={animations} onClose={closePanel}
-            onPurchase={purchases ? () => setWorkPanel('purchase') : undefined}
-            getFallbackFocus={() => document.querySelector<HTMLElement>('[data-panel-trigger="vndb"]')} />
-        </Suspense>}
+                  window.requestAnimationFrame(() => inputRef.current?.focus())
+                }} />}
+                {panel === 'comments' && <CommentsPanel />}
+                {panel === 'keyboard' && <div className="max-h-[60dvh] space-y-4 px-5 py-4">{SHORTCUT_GROUPS.map(({ id, label, icon: GroupIcon, items }) => <section key={id}>
+                  <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"><GroupIcon size={12} />{label()}</h3>
+                  <dl className="space-y-2">{items.map(({ key, label: action, icon: Icon, iconClass }) => <div key={key} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <dt className="flex items-center gap-2"><Icon size={14} className={iconClass} />{action()}</dt><dd><kbd className="inline-flex min-w-7 justify-center">{key}</kbd></dd>
+                  </div>)}</dl>
+                </section>)}</div>}
+              </Suspense>
+            </Dialog>
+          )}
+          {panel === 'purchase' && work?.id && purchases && (
+            <Dialog key="purchase" panel="purchase" title={m.purchase_title()} animations={animations} onClose={closePanel}
+              getFallbackFocus={() => document.querySelector<HTMLElement>('[data-panel-trigger="purchase"]')}>
+              <Suspense fallback={<Loader size="sm" aria-label={m.loading()} />}>
+                <PurchasePanel workId={work.id} title={work.mainName} catalog={purchases} />
+              </Suspense>
+            </Dialog>
+          )}
+          {panel === 'vndb' && work && <Suspense key="vndb" fallback={<Loader size="sm" aria-label={m.loading()} />}>
+            <VndbPanel key={work.id ?? work.mainName} work={work} animations={animations} onClose={closePanel}
+              onPurchase={purchases ? () => setWorkPanel('purchase') : undefined}
+              getFallbackFocus={() => document.querySelector<HTMLElement>('[data-panel-trigger="vndb"]')} />
+          </Suspense>}
+        </AnimatePresence>
       </main>
     </div>
   )
