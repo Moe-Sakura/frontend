@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_API_TIMEOUT: string
   readonly VITE_TRANSLATE_API_URL: string
   readonly VITE_VNDB_API_URL: string
+  readonly VITE_ENABLE_DLSITE_COUPON?: string
+  readonly VITE_DLSITE_COUPON_URL?: string
   
   // 外部服务
   readonly VITE_STATUS_URL: string

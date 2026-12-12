@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["src/**/*.{js,mjs,cjs,ts,tsx,vue}", "env.d.ts", "!src/components/ui"]
+    "includes": ["src/**/*.{js,mjs,cjs,ts,tsx}", "env.d.ts", "!!src/paraglide"]
   },
   "formatter": {
     "enabled": false

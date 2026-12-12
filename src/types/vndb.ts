@@ -81,6 +81,8 @@ export interface VndbTitleEntry {
 
 export interface VndbInfo {
   id?: string
+  /** 仅记录 VNDB 确认唯一命中时的查询词。 */
+  matchedQuery?: string
   names: string[]
   aliases?: string[]
   mainName: string

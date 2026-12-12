@@ -4,7 +4,7 @@
     <tile>
       <square150x150logo src="/logo.svg"/>
       <square310x310logo src="/logo.svg"/>
-      <TileColor>#ff1493</TileColor>
+      <TileColor>#0f6cbd</TileColor>
     </tile>
   </msapplication>
 </browserconfig>

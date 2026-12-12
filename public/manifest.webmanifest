@@ -1,0 +1,34 @@
+{
+  "id": "/",
+  "name": "SearchGal - Galgame 聚合搜索",
+  "short_name": "SearchGal",
+  "description": "多平台 Galgame 资源聚合搜索引擎",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f5",
+  "theme_color": "#0f6cbd",
+  "orientation": "portrait-primary",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "icons": [
+    { "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "categories": ["entertainment", "games", "utilities"],
+  "shortcuts": [
+    {
+      "name": "游戏模式搜索",
+      "short_name": "游戏搜索",
+      "url": "/?mode=game",
+      "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "补丁模式搜索",
+      "short_name": "补丁搜索",
+      "url": "/?mode=patch",
+      "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

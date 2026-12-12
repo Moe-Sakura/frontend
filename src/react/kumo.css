@@ -1,0 +1,252 @@
+:root {
+  --sg-accent: var(--text-color-kumo-link);
+  --sg-subtle: color-mix(in srgb, var(--text-color-kumo-default) 75%, var(--color-kumo-base));
+  --sg-line: color-mix(in srgb, rgb(var(--brand-primary)) 14%, var(--color-kumo-line));
+  --sg-surface: color-mix(in srgb, var(--color-kumo-base) 94%, transparent);
+  --sg-shadow: 0 0 0 1px var(--sg-line), 0 4px 14px #24132612;
+  --sg-action: var(--color-kumo-brand);
+  --sg-active: var(--color-kumo-brand-hover);
+  scrollbar-color: var(--color-kumo-fill) transparent;
+}
+
+/* 沿用生产色板。自定义浅色与深灰混合，保留白色按钮文字的对比度。 */
+:root:where([data-theme-color]:not([data-theme-color='kumo-blue'])) {
+  --sg-action: color-mix(in srgb, rgb(var(--brand-primary)) 43%, #080e1a);
+  --sg-active: color-mix(in srgb, var(--sg-action) 87%, black);
+  --sg-accent: color-mix(in srgb, rgb(var(--brand-primary)) 46%, var(--text-color-kumo-default));
+  --color-kumo-brand: var(--sg-action);
+  --color-kumo-brand-hover: var(--sg-active);
+  --text-color-kumo-link: var(--sg-accent);
+}
+:root[data-theme-color='sakura'] {
+  --sg-action: #cf096e;
+  --sg-active: #af1b91;
+  --sg-accent: light-dark(#b50863, #ff8fc9);
+}
+:root[data-theme-color]:not([data-theme-color='kumo-blue']) :is(.search-submit, [form='site-settings'], .result-filter-panel [aria-pressed=true]) {
+  background-color: var(--sg-action);
+  --kumo-button-emphasis-bg: var(--sg-action) !important;
+  --kumo-button-emphasis-gradient-start: var(--sg-action) !important;
+  --kumo-button-emphasis-gradient-end: var(--sg-active) !important;
+  --kumo-button-emphasis-ring: var(--sg-active) !important;
+}
+html body, html.dark body { color: var(--text-color-kumo-default); font-size: 14px; line-height: 1.5; }
+#app { isolation: isolate; }
+.wallpaper-overlay { background: light-dark(#ffffff26, #0f172a4d); }
+.section-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  color: var(--sg-accent);
+  background: color-mix(in srgb, var(--sg-accent) 9%, var(--color-kumo-base));
+}
+
+/* 四角工具与内容分层，浮动区的空隙允许点击下方内容。 */
+.service-status, .top-toolbar, .search-command-bar {
+  position: fixed;
+  z-index: var(--z-floating);
+}
+.service-status, .top-toolbar { top: max(16px, env(safe-area-inset-top)); }
+.service-status { left: max(16px, env(safe-area-inset-left)); }
+.top-toolbar, .search-command-bar { right: max(16px, env(safe-area-inset-right)); }
+.top-toolbar, .search-command-bar {
+  padding: 0;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+.search-command-bar { flex-direction: column; bottom: max(20px, env(safe-area-inset-bottom)); }
+.top-toolbar .toolbar-button, .search-command-bar .fab-button, .status-link, .stats-card {
+  pointer-events: auto;
+  color: var(--sg-accent);
+  background: var(--sg-surface);
+  box-shadow: var(--sg-shadow);
+  border-radius: var(--radius-lg);
+  transition: background .15s, box-shadow .15s;
+}
+.top-toolbar .toolbar-button { width: 44px; height: 44px; }
+.search-command-bar .fab-button { width: 48px; height: 48px; border-radius: var(--radius-xl); }
+.toolbar-button svg, .fab-button svg { width: 19px; height: 19px; }
+.search-command-bar .comments-btn { background: var(--sg-action); color: white; }
+.search-command-bar .history-btn { color: var(--text-color-kumo-warning); }
+.search-command-bar .vndb-btn { color: var(--text-color-kumo-info); }
+.top-toolbar .toolbar-button:hover, .search-command-bar .fab-button:hover { background: var(--color-kumo-tint); color: var(--sg-accent); }
+.top-toolbar :focus-visible, .search-command-bar :focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 2px; }
+.service-status .status-link { padding: 9px 12px; color: var(--sg-subtle); }
+.status-link.text-green-600 svg { color: var(--text-color-kumo-success); }
+.status-link.text-red-600 svg { color: var(--text-color-kumo-danger); }
+.stats-card { color: var(--text-color-kumo-default); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nav-panel .nav-item { color: var(--text-color-kumo-default); }
+.nav-header { border-bottom: 1px solid var(--color-kumo-line); }
+
+/* 以生产版搜索区下缘为视口中线，提示和结果共用 1024px 内容宽度。 */
+.app-main { width: min(1024px, 100% - 48px); margin-inline: auto; padding-bottom: 110px; }
+.search-region { width: min(672px, 100%); margin: auto; padding-bottom: clamp(36px, 7vh, 64px); }
+.search-content {
+  min-height: max(350px, 50svh);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-block: 84px 8px;
+}
+.search-title {
+  color: white;
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  letter-spacing: -.035em;
+  margin-bottom: 32px;
+  text-shadow: 0 2px 6px rgba(var(--brand-primary-dark), .7), 0 0 22px rgba(var(--brand-primary), .66), 0 0 48px rgba(var(--brand-primary), .28);
+}
+[data-wallpaper=true] .search-title { filter: drop-shadow(0 2px 8px #17081c80); }
+.search-form { width: 100%; }
+.search-controls .search-box {
+  width: 100%;
+  min-height: 68px;
+  padding-inline: 18px 14px;
+  gap: 12px;
+  border-radius: var(--radius-xl);
+  background: var(--sg-surface);
+  box-shadow: var(--sg-shadow);
+  color: var(--sg-accent);
+}
+.search-controls .search-box:focus-within { outline: 2px solid var(--sg-accent); outline-offset: 2px; }
+.search-box .search-icon svg { color: var(--sg-accent); }
+.search-box .search-input { font-size: 18px; min-width: 0; color: var(--text-color-kumo-default); }
+.search-input::-webkit-search-cancel-button { display: none; }
+.search-box .search-submit { padding-inline: 12px; height: 32px; border-radius: var(--radius-lg); }
+.search-submit .enter-label { font: 13px ui-monospace, monospace; }
+.loading-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 14px; border-radius: var(--radius-lg); background: var(--sg-surface); }
+.search-content fieldset { margin-top: 20px; max-width: 100%; }
+.search-tabs { max-width: 100%; }
+.search-tabs .mode-list { height: 52px; align-items: center; background: var(--sg-surface); border-radius: var(--radius-xl); box-shadow: var(--sg-shadow); padding: 5px; }
+.search-tabs .mode-indicator { border-radius: var(--radius-lg); background: linear-gradient(115deg, var(--sg-action), var(--sg-active)); }
+.search-tabs .search-tab { justify-content: center; margin-block: 0; min-width: 112px; height: 40px; font-size: 14px; font-weight: 600; color: var(--sg-subtle); }
+.search-tabs .search-tab[aria-selected=true] { color: white; }
+.search-tabs .search-tab svg { width: 17px; height: 17px; }
+.home-information { display: grid; min-width: 0; gap: 24px; }
+.home-information > *, .results-region .result-card, .result-filter-panel {
+  background: var(--sg-surface);
+  box-shadow: var(--sg-shadow);
+  border-radius: var(--radius-lg);
+}
+.home-information .usage-notice { padding: clamp(16px, 3vw, 32px); }
+.home-information h2 { color: var(--sg-accent); font-size: 20px; }
+.tips-list { color: var(--sg-subtle); padding: 2px 3px; display: grid; gap: 11px; }
+.tips-list li { gap: 11px; line-height: 1.65; }
+.tips-list strong, .tips-list a, .usage-notice a { color: var(--sg-accent); }
+.usage-notice a:hover { text-decoration: underline; }
+.friend-card { color: inherit; }
+.friend-card:hover, .nav-item:hover { background: var(--color-kumo-tint); }
+kbd {
+  background: var(--color-kumo-base);
+  border: 1px solid var(--color-kumo-line);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  font: 12px/18px ui-monospace, monospace;
+  color: var(--sg-subtle);
+}
+@media (max-width: 1230px) {
+  .stats-card { display: none; }
+  .app-main { width: min(1024px, 100% - 144px); }
+}
+@media (max-width: 767px) {
+  html { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .app-main { width: calc(100% - 24px); padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  /* 少量结果也要能滚到顶栏下方，避免顶部按钮压住友链。 */
+  .results-region { min-height: calc(100svh - 180px - env(safe-area-inset-bottom)); }
+  .search-region { width: calc(100% - 24px); padding-bottom: 44px; }
+  .search-content { min-height: max(302px, 48svh); }
+  .search-title { font-size: clamp(25px, 7.6vw, 34px); margin-bottom: 24px; }
+  .search-controls .search-box { min-height: 58px; padding-inline: 13px 10px; gap: 7px; }
+  .search-box .search-input { font-size: 16px; }
+  .search-box .search-submit { width: 34px; padding: 0; justify-content: center; }
+  .search-submit .enter-label { display: none; }
+  .search-tabs .search-tab { justify-content: center; margin-block: 0; min-width: min(132px, 37vw); padding-inline: 8px; }
+  .top-toolbar, .search-command-bar { gap: 7px; right: 12px; }
+  .top-toolbar .toolbar-button { width: 38px; height: 38px; }
+  .toolbar-button svg { width: 17px; height: 17px; }
+  .service-status { left: 12px; }
+  .service-status .status-link { padding-inline: 9px; }
+  .search-command-bar {
+    flex-direction: row;
+    align-items: center;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: 12px;
+  }
+  .search-command-bar .fab-button { width: 42px; height: 42px; }
+  .searchgal-provider:has(#results) .app-header::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: max(70px, 54px + env(safe-area-inset-top));
+    background: var(--color-kumo-base);
+    border-bottom: 1px solid var(--color-kumo-line);
+    z-index: calc(var(--z-floating) - 1);
+    pointer-events: none;
+  }
+  .app-main::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    height: max(62px, 52px + env(safe-area-inset-bottom));
+    background: var(--color-kumo-base);
+    border-top: 1px solid var(--color-kumo-line);
+    z-index: calc(var(--z-floating) - 1);
+    pointer-events: none;
+  }
+  .app-header .stats-card {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 14px;
+    display: flex;
+    align-items: start;
+    height: 42px;
+    font-size: 12px;
+    line-height: 17px;
+    padding: 2px 0;
+    gap: 3px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .stats-card svg { width: 14px; height: 14px; }
+  .stats-card hr { display: none; }
+  .searchgal-provider:has(#results) .stats-card { display: none; }
+  .searchgal-provider:has(#results) .search-command-bar { width: calc(100% - 24px); justify-content: space-evenly; }
+  .home-information { gap: 16px; }
+  .home-information h2 { font-size: 18px; }
+  .usage-notice { overflow-wrap: anywhere; }
+}
+@media (max-width: 359px) {
+  .top-toolbar { gap: 5px; }
+  .top-toolbar .toolbar-button { width: 34px; height: 34px; }
+  .search-tabs .search-tab { font-size: 13px; min-width: 108px; }
+}
+
+@media (forced-colors: active) {
+  button, .search-box, [role="toolbar"] { border: 1px solid ButtonText; }
+  [aria-selected=true], [aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+[data-animations="off"] *, .no-motion, .no-motion * {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+}
+
+.search-command-bar .purchase-btn {
+  box-shadow: inset 0 0 0 1.5px var(--sg-accent), var(--sg-shadow);
+}
+@media (min-width: 768px) and (max-height: 460px) {
+  .search-command-bar:has(.purchase-btn) { gap: 5px; bottom: 10px; }
+  .search-command-bar:has(.purchase-btn) .fab-button {
+    width: clamp(30px, (100dvh - 110px) / 6, 44px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}

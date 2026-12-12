@@ -1,4 +1,4 @@
-import { buildTranslationRequest, isTranslationRequestMode, readTranslationReply } from '../../src/api/translationRequest'
+import { buildTranslationRequest, isTranslationRequestMode, readTranslationReply } from '../../src/api/translationRequest.ts'
 
 const UPSTREAM_URL = 'https://api.choosec.cn/v1/chat/completions'
 const MODEL = 'deepseek-flash'

@@ -3,7 +3,7 @@
  * 用于保存和恢复搜索状态到 localStorage
  */
 
-import type { PlatformData, VndbInfo } from '@/stores/search'
+import type { PlatformData, VndbInfo } from '@/types/vndb'
 
 const STORAGE_KEY = 'searchgal_state'
 const STORAGE_VERSION = '1.0'

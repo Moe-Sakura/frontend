@@ -16,17 +16,19 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  :root {
+    --site-font-sans: "Noto Sans Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  }
+
+  :where([lang]:lang(ja)) {
+    --site-font-sans: "Noto Sans Variable", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", system-ui, sans-serif;
+    font-family: var(--site-font-sans);
+  }
+
   /* body 基础样式 */
   body {
-    /* 字体栈 - Google Noto Sans SC + Apple System 备用 */
-    font-family: 
-      "Noto Sans SC",
-      -apple-system, BlinkMacSystemFont,
-      "PingFang SC", "Hiragino Sans GB",
-      "Microsoft YaHei", "微软雅黑",
-      "Segoe UI", Roboto, Helvetica, Arial,
-      sans-serif;
-    
+    font-family: var(--site-font-sans);
+
     /* 行高 */
     line-height: 1.6;
     

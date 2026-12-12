@@ -90,7 +90,7 @@ export function buildTranslationRequest(mode: TranslationRequestMode, text: stri
     model,
     messages: [
       { role: 'system', content: prompt },
-      { role: 'user', content: text.length > maxLength ? text.slice(0, maxLength) + '...' : text },
+      { role: 'user', content: text.length > maxLength ? `${text.slice(0, maxLength)}...` : text },
     ],
     temperature,
     max_tokens: maxTokens,

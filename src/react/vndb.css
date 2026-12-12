@@ -1,0 +1,27 @@
+.vndb-description a {
+  color: rgb(var(--brand-primary));
+}
+
+.dark .vndb-description a {
+  color: rgb(var(--brand-primary-light));
+}
+
+.vndb-description a:hover {
+  text-decoration: underline;
+}
+
+.vndb-description .spoiler-text {
+  border-radius: 2px;
+  padding: 0 2px;
+  background: rgb(0 0 0 / 80%);
+  color: transparent;
+}
+
+.dark .vndb-description .spoiler-text {
+  background: rgb(255 255 255 / 80%);
+}
+
+.vndb-description .spoiler-text:hover {
+  background: rgba(var(--brand-primary), 0.1);
+  color: inherit;
+}

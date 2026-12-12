@@ -1,0 +1,67 @@
+.sg-dialog.purchase-dialog {
+  width: min(680px, 100vw - 24px);
+  max-width: none;
+  max-height: min(820px, 100dvh - 32px);
+}
+.purchase-body {
+  overflow-wrap: anywhere;
+  background: var(--color-kumo-recessed);
+}
+.purchase-body .purchase-coupon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  gap: 8px;
+  padding: 14px clamp(14px, 4vw, 24px);
+  color: white;
+  text-decoration: none;
+  border-radius: var(--radius-xl);
+  background: radial-gradient(ellipse at 95% 115%, #ffc563, transparent 44%),
+    linear-gradient(115deg, #6d28ad, #b30c66 62%, #f74870);
+}
+/* Kumo 的 Button 会包一层内容容器，Link 则直接包含券图。 */
+.purchase-body .purchase-coupon svg[viewBox="0 0 272 176"] {
+  width: min(30%, 178px);
+  max-width: min(30%, 178px);
+  height: auto;
+  filter: drop-shadow(0 7px 6px #7409464a);
+}
+.purchase-coupon:hover { filter: brightness(1.07); }
+.purchase-body .purchase-resume {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  font-size: 14px;
+  border: 1px solid color-mix(in srgb, var(--sg-accent) 50%, transparent);
+  background: color-mix(in srgb, var(--sg-accent) 6%, var(--color-kumo-base));
+}
+.purchase-body .purchase-store { display: block; padding: 0; }
+.purchase-store-heading, .purchase-store .purchase-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  padding: 12px 16px;
+  text-decoration: none;
+}
+.purchase-store .purchase-item { font-size: 14px; }
+.purchase-buy {
+  background: var(--sg-action);
+  color: white;
+}
+.purchase-item:hover .purchase-buy { background: var(--sg-active); }
+.purchase-store-heading { background: var(--color-kumo-tint); }
+.purchase-store-heading[aria-expanded="true"] svg { transform: rotate(180deg); }
+.purchase-store-heading:hover, .purchase-store .purchase-item:hover {
+  background: color-mix(in srgb, var(--sg-accent) 7%, var(--color-kumo-base));
+}
+.purchase-body :is(a,button):focus-visible { outline: 2px solid var(--sg-accent); outline-offset: -3px; }
+@media (max-width: 420px) {
+  .purchase-store .purchase-buy { padding: 8px; font-size: 12px; }
+  .purchase-store-heading, .purchase-store .purchase-item { padding: 12px; gap: 6px; }
+}

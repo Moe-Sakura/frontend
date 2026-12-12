@@ -85,7 +85,7 @@ function createElements() {
         display: none;
         position: fixed;
         top: 16px;
-        right: 16px;
+        right: calc(50% - 10px);
         z-index: var(--z-progress, 80);
       }
       
@@ -115,12 +115,15 @@ function createElements() {
         border-left-color: rgb(var(--brand-accent-light));
       }
       
+      /* 顶栏靠近右侧时，保留进度条，避免旋转图标盖住设置按钮。 */
+      @media (max-width: 1279px) {
+        #progress-bar .progress-spinner { display: none !important; }
+      }
+
       /* 移动端 */
       @media (max-width: 640px) {
         #progress-bar .progress-bar { height: 2px; }
         #progress-bar .progress-peg { height: 2px; }
-        #progress-bar .progress-spinner { top: 12px; right: 12px; }
-        #progress-bar .spinner-icon { width: 16px; height: 16px; }
       }
     `
     document.head.appendChild(style)

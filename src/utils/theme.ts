@@ -21,6 +21,7 @@ export function getSystemTheme(): 'light' | 'dark' {
 export function applyTheme(theme: 'light' | 'dark'): void {
   const root = document.documentElement
   
+  root.dataset.mode = theme
   if (theme === 'dark') {
     root.classList.add('dark')
   } else {

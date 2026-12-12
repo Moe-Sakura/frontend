@@ -36,3 +36,6 @@ dist-ssr
 # 本地 Cloudflare Pages Functions 密钥
 .dev.vars
 .dev.vars.*
+
+# Generated Paraglide runtime and message modules
+/src/paraglide/

@@ -34,7 +34,7 @@
 
   <!-- PWA Manifest -->
   <url>
-    <loc>https://searchgal.top/manifest.json</loc>
+    <loc>https://searchgal.top/manifest.webmanifest</loc>
     <lastmod>2025-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>

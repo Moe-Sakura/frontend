@@ -248,6 +248,7 @@ export async function fetchVndbData(gameName: string): Promise<VndbInfo | null> 
 
     const finalResult: VndbInfo = {
       id: result.id || undefined,
+      matchedQuery: data.more === false ? gameName.trim() : undefined,
       names: [...new Set(names)],
       aliases: aliases.length > 0 ? aliases : undefined,
       mainName,

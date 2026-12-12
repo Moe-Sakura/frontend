@@ -1,3 +1,4 @@
+import { m } from '@/paraglide/messages.js'
 /**
  * 搜索 API
  * 处理 Galgame 聚合搜索功能
@@ -104,7 +105,7 @@ export async function searchGameStream(
     const searchMode = searchParams.get('mode') || 'game'
 
     if (!gameName) {
-      throw new Error('游戏名称不能为空')
+      throw new Error(m.empty_game_name())
     }
 
     const formData = new FormData()
@@ -123,34 +124,34 @@ export async function searchGameStream(
       const errorMessage = err?.message || ''
 
       if (errorName === 'TimeoutError') {
-        throw new Error('[ERR_TIMEOUT] 请求超时，服务器响应过慢')
+        throw new Error(`[ERR_TIMEOUT] ${m.search_timeout_slow()}`)
       }
       if (errorName === 'AbortError') {
-        throw new Error('[ERR_ABORTED] 请求已取消')
+        throw new Error(`[ERR_ABORTED] ${m.request_cancelled()}`)
       }
       if (errorMessage.includes('Failed to fetch') || errorName === 'TypeError') {
-        throw new Error(`[ERR_NETWORK] 无法连接到服务器 (${apiUrl})`)
+        throw new Error(`[ERR_NETWORK] ${m.connect_api_failed({ api: apiUrl })}`)
       }
 
-      throw new Error(`[ERR_NETWORK] 网络连接失败: ${errorMessage || '未知错误'}`)
+      throw new Error(`[ERR_NETWORK] ${m.network_failed({ detail: errorMessage || m.unknown_error() })}`)
     })
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
       const statusMessages: Record<number, string> = {
-        400: '请求格式错误',
-        401: '未授权访问',
-        403: '访问被拒绝',
-        404: 'API 端点不存在',
-        405: '请求方法不被允许',
-        408: '请求超时',
-        429: '请求过于频繁，请稍后再试',
-        500: '服务器内部错误',
-        502: '网关错误，后端服务不可用',
-        503: '服务暂时不可用',
-        504: '网关超时',
+        400: m.bad_request(),
+        401: m.unauthorized(),
+        403: m.forbidden(),
+        404: m.endpoint_missing(),
+        405: m.method_not_allowed(),
+        408: m.request_timeout(),
+        429: m.too_many_requests(),
+        500: m.internal_error(),
+        502: m.bad_gateway(),
+        503: m.service_unavailable(),
+        504: m.gateway_timeout(),
       }
-      const message = errorData.error || statusMessages[response.status] || '请求失败'
+      const message = errorData.error || statusMessages[response.status] || m.request_failed()
       throw new Error(`[${response.status}] ${message}`)
     }
 
@@ -158,7 +159,7 @@ export async function searchGameStream(
     const decoder = new TextDecoder()
 
     if (!reader) {
-      throw new Error('无法获取响应流')
+      throw new Error(m.stream_unavailable())
     }
 
     let buffer = ''
@@ -226,7 +227,7 @@ export async function searchGameStream(
   } catch (error) {
     // 静默处理用户主动取消
     if (error instanceof DOMException && error.name === 'AbortError') {
-      callbacks.onError?.('[ERR_ABORTED] 请求已取消')
+      callbacks.onError?.(`[ERR_ABORTED] ${m.request_cancelled()}`)
     } else {
       callbacks.onError?.(error instanceof Error ? error.message : '搜索失败')
     }

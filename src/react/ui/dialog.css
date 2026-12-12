@@ -1,0 +1,108 @@
+.sg-dialog, .sg-confirm-dialog {
+  top: 50%;
+  translate: -50% -50%;
+  max-height: calc(100dvh - 48px);
+}
+.sg-dialog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sg-dialog-heading { border-bottom: 1px solid var(--color-kumo-line); }
+.sg-dialog-title { font-size: 16px; font-weight: 600; }
+.sg-dialog .sg-mobile-back { display: none; }
+.sg-dialog-heading button > span svg { width: 17px; height: 17px; }
+.keyboard-dialog { width: min(460px, 100% - 24px); }
+.sg-dialog.history-dialog {
+  inset: auto max(16px, env(safe-area-inset-right)) max(84px, 76px + env(safe-area-inset-bottom)) auto;
+  translate: none;
+  width: min(355px, 100% - 32px);
+  max-height: min(60dvh, 100dvh - 110px);
+}
+/* 历史是右下角的非模态浮层，背景和操作入口保持可见。 */
+[data-base-ui-portal] > [role="presentation"]:has(~ .sg-history) { display: none; }
+.history-dialog .sg-dialog-heading { padding: 12px 15px; }
+.history-dialog .sg-dialog-title { font-size: 14px; }
+.history-dialog li { min-width: 0; }
+.history-dialog time { white-space: nowrap; }
+.history-dialog button svg { width: 15px; height: 15px; }
+.history-dialog li button:first-of-type { width: auto; }
+.page-dialog > .custom-scrollbar { background: var(--color-kumo-recessed); }
+.sg-dialog .sg-image-button { padding: 0; min-width: 0; width: 100%; height: auto; display: block; }
+.sg-dialog .sg-image-button > span { display: contents; }
+.sg-dialog .sg-image-button img { display: block; }
+.sg-dialog.image-dialog {
+  inset: 0;
+  translate: none;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #08090be8;
+  border-radius: 0;
+}
+.image-dialog .sg-lightbox-close { background: #ffffff24; color: white; width: 36px; height: 36px; }
+.image-dialog .sg-gallery-target {
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-out;
+  justify-content: center;
+  background: transparent;
+}
+.image-dialog .sg-gallery-target img { max-width: 94vw; max-height: 88dvh; }
+.image-dialog button svg { color: white; }
+.settings-body .sg-swatch { width: 28px; height: 28px; }
+.sg-swatch[aria-pressed="true"] { outline: 2px solid var(--text-color-kumo-default); outline-offset: 3px; }
+.sg-custom-color { background: var(--sg-selected-color, conic-gradient(#fb7185, #facc15, #86efac, #60a5fa, #c084fc, #fb7185)); }
+.sg-code-surface .sg-code-editor {
+  color: transparent;
+  background: transparent;
+  caret-color: white;
+  font-family: ui-monospace, monospace;
+  line-height: 24px;
+  font-size: 14px;
+  border: none;
+  padding: 12px;
+  box-shadow: none;
+}
+.sg-code-surface > div[aria-hidden] { font-family: ui-monospace, monospace; }
+#Comments, .atk-layer-wrap {
+  --at-color-main: var(--sg-accent);
+  --at-color-font: var(--text-color-kumo-default);
+  --at-color-meta: var(--text-color-kumo-subtle);
+  --at-color-bg: var(--color-kumo-base);
+  --at-color-bg-light: var(--color-kumo-tint);
+  --at-color-bg-grey: var(--color-kumo-fill);
+  --at-color-border: var(--color-kumo-line);
+  --at-color-red: var(--text-color-kumo-danger);
+}
+@media (min-width: 640px) {
+  [data-vndb-section='overview'] .sg-image-button { width: 160px; }
+}
+@media (min-width: 768px) {
+  [data-vndb-section='overview'] .sg-image-button { width: 192px; }
+}
+@media (max-width: 767px) {
+  .page-dialog {
+    inset: 0;
+    translate: none;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+  }
+  .page-dialog .sg-mobile-back { display: flex; padding: 0 4px; gap: 2px; font-size: 14px; }
+  .page-dialog .sg-desktop-close, .page-dialog .sg-dialog-heading .section-icon { display: none; }
+  .page-dialog .sg-dialog-heading { padding: max(10px, env(safe-area-inset-top)) 12px 10px; }
+  .page-dialog .sg-dialog-title { font-size: 15px; }
+  .page-dialog .custom-scrollbar { padding-bottom: env(safe-area-inset-bottom); }
+  .settings-body { padding: 14px; }
+  .settings-body .panel-card:not(.overflow-hidden) { padding: 16px; }
+  .mode-options [role=radio] { font-size: 13px; }
+}
+@media (max-width: 420px) {
+  .mode-options svg, .history-dialog time { display: none; }
+  .mode-options [role=radio] { padding-inline: 6px; }
+}

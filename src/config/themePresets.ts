@@ -1,3 +1,4 @@
+import { m } from '@/paraglide/messages.js'
 /**
  * 预设主题色
  *
@@ -11,24 +12,29 @@ export interface ThemePreset {
   /** 持久化用的唯一标识，请勿随意修改（改了会让老用户的选择失效） */
   key: string
   /** 调色盘上的中文名 */
-  label: string
+  label: () => string
   /** 主色（十六进制） */
   primary: string
   /** 渐变末端辅助色（十六进制） */
   accent: string
 }
 
-/** 默认预设：艳粉，与 styles/theme.css 中 :root 的默认值保持一致 */
-const SAKURA: ThemePreset = { key: 'sakura', label: '艳粉', primary: '#ff1493', accent: '#d946ef' }
+const KUMO_BLUE: ThemePreset = { key: 'kumo-blue', label: m.color_kumo_blue, primary: '#2563eb', accent: '#f6821f' }
+
+const FLUENT_BLUE: ThemePreset = { key: 'fluent-blue', label: m.color_fluent_blue, primary: '#0f6cbd', accent: '#115ea3' }
+
+const SAKURA: ThemePreset = { key: 'sakura', label: m.color_sakura, primary: '#ff1493', accent: '#d946ef' }
 
 export const THEME_PRESETS: readonly ThemePreset[] = [
   SAKURA,
-  { key: 'berry', label: '莓红', primary: '#e7497a', accent: '#f472b6' },
-  { key: 'coffee', label: '咖褐', primary: '#614b3e', accent: '#a1785c' },
-  { key: 'amber', label: '琥珀', primary: '#f8b125', accent: '#fb923c' },
-  { key: 'green', label: '青绿', primary: '#88bf1b', accent: '#4ade80' },
-  { key: 'blue', label: '晴蓝', primary: '#019ae8', accent: '#38bdf8' },
-  { key: 'indigo', label: '靛蓝', primary: '#4f54da', accent: '#818cf8' },
+  KUMO_BLUE,
+  FLUENT_BLUE,
+  { key: 'berry', label: m.color_berry, primary: '#e7497a', accent: '#f472b6' },
+  { key: 'coffee', label: m.color_coffee, primary: '#614b3e', accent: '#a1785c' },
+  { key: 'amber', label: m.color_amber, primary: '#f8b125', accent: '#fb923c' },
+  { key: 'green', label: m.color_green, primary: '#88bf1b', accent: '#4ade80' },
+  { key: 'blue', label: m.color_blue, primary: '#019ae8', accent: '#38bdf8' },
+  { key: 'indigo', label: m.color_indigo, primary: '#4f54da', accent: '#818cf8' },
 ] as const
 
 export const DEFAULT_THEME_PRESET = SAKURA.key
@@ -95,7 +101,7 @@ export function getThemePreset(key: string | undefined | null): ThemePreset {
 
   if (typeof key === 'string' && isCustomColor(key)) {
     const primary = key.trim().toLowerCase()
-    return { key: primary, label: '自定义', primary, accent: deriveAccent(primary) }
+    return { key: primary, label: m.color_custom, primary, accent: deriveAccent(primary) }
   }
 
   return SAKURA

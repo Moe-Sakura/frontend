@@ -111,13 +111,13 @@ export function renderDescription(text: string): string {
     // 链接 [url=链接]文字[/url]（只允许安全协议）
     .replace(/\[url=([^\]]+)\](.+?)\[\/url\]/gi, (_, url: string, text: string) => {
       return isSafeUrl(url) 
-        ? `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-theme-primary hover:underline">${text}</a>`
+        ? `<a href="${url.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-theme-primary hover:underline">${text}</a>`
         : text // 不安全 URL 只显示文字
     })
     // 链接 [url]链接[/url]（只允许安全协议）
     .replace(/\[url\](.+?)\[\/url\]/gi, (_, url: string) => {
       return isSafeUrl(url)
-        ? `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-theme-primary hover:underline">${url}</a>`
+        ? `<a href="${url.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-theme-primary hover:underline">${url}</a>`
         : url // 不安全 URL 只显示原文
     })
     // 粗体 [b]文字[/b]

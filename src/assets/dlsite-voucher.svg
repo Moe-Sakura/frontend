@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 272 176" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fffde1"/><stop offset=".38" stop-color="#ffdf74"/>
+      <stop offset=".72" stop-color="#ffb542"/><stop offset="1" stop-color="#ffe781"/>
+    </linearGradient>
+    <linearGradient id="foil" x1="0" y1="0" x2=".4" y2="1">
+      <stop stop-color="#fff"/><stop offset=".62" stop-color="#fff189"/><stop offset="1" stop-color="#ff9338"/>
+    </linearGradient>
+    <linearGradient id="pink" x2=".25" y2="1">
+      <stop stop-color="#ffb7d1"/><stop offset=".32" stop-color="#ff648d"/><stop offset="1" stop-color="#ce196f"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#ff8251"/><stop offset="1" stop-color="#ee284f"/>
+    </linearGradient>
+    <path id="ticket" d="M14 0h124q14 0 14 14v21a12 12 0 0 0 0 24v21q0 14-14 14H14Q0 94 0 80V59a12 12 0 0 0 0-24V14Q0 0 14 0Z"/>
+    <path id="spark" d="M0-13Q1-1 10 0 1 1 0 13-1 1-10 0-1-1 0-13" fill="#fffbd3"/>
+    <g id="percent" stroke-width="9" stroke-linecap="round">
+      <circle cx="48" cy="34" r="8.5"/><circle cx="81" cy="60" r="8.5"/>
+      <path d="M80 25 49 69"/>
+    </g>
+  </defs>
+  <ellipse cx="145" cy="90" rx="133" ry="44" transform="rotate(-22 145 90)" stroke="#fff" stroke-opacity=".4"/>
+  <g transform="translate(100 21) rotate(13)">
+    <use href="#ticket" y="5" fill="#ba1e69"/><use href="#ticket" fill="url(#pink)" stroke="#ffb6c9" stroke-width="2"/>
+    <path d="M119 5v84" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-dasharray="5 4"/>
+  </g>
+  <g transform="translate(46 62) rotate(-15)">
+    <use href="#ticket" y="8" fill="#d54240"/><use href="#ticket" y="5" fill="#fc802a"/>
+    <use href="#ticket" fill="url(#gold)" stroke="url(#foil)" stroke-width="3"/>
+    <use href="#ticket" transform="translate(6 6) scale(.92 .87)" stroke="#fff9c1" stroke-width="2"/>
+    <path d="M115 1v92" stroke="#ee8131" stroke-width="3" stroke-dasharray="5 5"/>
+    <path d="M117 1v92" stroke="#fff8b5" stroke-width="2" stroke-dasharray="5 5"/>
+    <g transform="translate(130 47) scale(.36) translate(-64 -47)">
+      <use href="#percent" stroke="#fff7b2" y="3"/><use href="#percent" stroke="#d9512b" y="1"/>
+      <use href="#percent" stroke="url(#ink)"/>
+    </g>
+  </g>
+  <use href="#spark" x="74" y="38"/><use href="#spark" x="213" y="135"/>
+  <use href="#spark" transform="translate(36 123) scale(.7)"/><use href="#spark" transform="translate(185 20) scale(.6)"/>
+  <path d="M29 53q12 0 13 12m177 89q15-2 17-15" stroke="url(#gold)" stroke-width="7"/>
+  <path d="m76 167 12-6m148-65 8 5M113 20l-4-9" stroke="#ff98c5" stroke-width="6"/>
+  <circle cx="23" cy="87" r="3" fill="#ffc1e8"/><circle cx="169" cy="151" r="3" fill="#ffe299"/>
+</svg>

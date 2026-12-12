@@ -3,19 +3,17 @@
  * 使用 Web Audio API 生成原生 UI 音效
  */
 
-import { ref } from 'vue'
-
 // 音效是否启用（初始值，会被 settings store 覆盖）
-const soundEnabled = ref(true)
+let soundEnabled = true
 
 // 初始化音效设置（从 settings store 同步）
 export function initSoundFromSettings(enabled: boolean): void {
-  soundEnabled.value = enabled
+  soundEnabled = enabled
 }
 
 // 监听 settings 变化的函数（供外部调用）
 export function syncSoundWithSettings(enabled: boolean): void {
-  soundEnabled.value = enabled
+  soundEnabled = enabled
 }
 
 // AudioContext 单例
@@ -23,7 +21,7 @@ let audioContext: AudioContext | null = null
 
 // 获取或创建 AudioContext
 function getAudioContext(): AudioContext | null {
-  if (!soundEnabled.value) {
+  if (!soundEnabled) {
     return null
   }
   
@@ -367,7 +365,7 @@ const soundFunctions: Record<SoundType, (ctx: AudioContext) => void> = {
 
 // 播放音效
 function playSound(type: SoundType): void {
-  if (!soundEnabled.value) {
+  if (!soundEnabled) {
     return
   }
   
@@ -383,22 +381,6 @@ function playSound(type: SoundType): void {
     }
   } catch {
     // 静默处理错误
-  }
-}
-
-// ========================================
-// 导出 composable
-// ========================================
-export function useSound() {
-  return {
-    soundEnabled,
-    playSound,
-    toggleSound: () => {
-      soundEnabled.value = !soundEnabled.value
-    },
-    setSoundEnabled: (enabled: boolean) => {
-      soundEnabled.value = enabled
-    },
   }
 }
 

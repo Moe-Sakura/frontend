@@ -128,31 +128,11 @@ function searchGame(query: any): any {
 }
 ```
 
-### Vue 组件
+### React 组件
 
-- 使用 Vue 3 Composition API
-- 使用 `<script setup>` 语法
-- 组件名使用 PascalCase
-- Props 和 Emits 使用 TypeScript 类型
-
-```vue
-<script setup lang="ts">
-import { ref, computed } from 'vue'
-
-interface Props {
-  title: string
-  count?: number
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  count: 0
-})
-
-const emit = defineEmits<{
-  update: [value: string]
-}>()
-</script>
-```
+- 使用 TypeScript 函数组件和 JSX。
+- 流式搜索协议和状态更新放在 `src/api/search.ts` 和 `src/react/searchSession.ts`。
+- 基础控件使用 Cloudflare Kumo，按组件子路径引入。明暗模式和主题色由页面的 data-mode 与 data-theme-color 同步。
 
 ### CSS/Tailwind
 
@@ -179,7 +159,7 @@ const emit = defineEmits<{
 
 ### 文件命名
 
-- 组件文件：`PascalCase.vue` (例如：`SearchHeader.vue`)
+- 组件文件：`PascalCase.tsx` (例如：`SearchPage.tsx`)
 - 工具函数：`camelCase.ts` (例如：`imageDB.ts`)
 - 类型定义：`camelCase.d.ts` (例如：`pace-js.d.ts`)
 - 常量文件：`UPPER_CASE.ts` (例如：`API_CONSTANTS.ts`)
@@ -189,11 +169,9 @@ const emit = defineEmits<{
 ```
 src/
 ├── api/              # API 接口
-├── components/       # Vue 组件
-├── stores/           # Pinia 状态管理
+├── react/            # React 页面、组件和状态
 ├── utils/            # 工具函数
 ├── types/            # TypeScript 类型定义
-├── App.vue           # 根组件
 └── main.ts           # 入口文件
 ```
 
@@ -202,7 +180,7 @@ src/
 目前项目还没有测试，但我们欢迎添加测试的贡献：
 
 - 单元测试使用 Vitest
-- 组件测试使用 Vue Test Utils
+- 组件测试使用 Vitest
 - E2E 测试使用 Playwright
 
 ## 📚 文档

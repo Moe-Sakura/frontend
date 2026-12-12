@@ -1,9 +1,9 @@
 # SearchGal Frontend
 
-> Galgame 聚合搜索前端 - 基于 Vue 3 + TypeScript + Tailwind CSS
+> Galgame 聚合搜索前端 - 基于 React 19 + TypeScript + Cloudflare Kumo
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Vue 3](https://img.shields.io/badge/Vue-3.5-brightgreen.svg)](https://vuejs.org/)
+[![React 19](https://img.shields.io/badge/React-19-149eca.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.1-38bdf8.svg)](https://tailwindcss.com/)
 
@@ -17,27 +17,28 @@
 - 📚 **游戏信息** - 集成 VNDB 数据库，显示游戏详情和截图
 - 🤖 **AI 翻译** - 自动翻译游戏简介为中文
 - 💬 **评论系统** - 基于 Artalk 的评论功能
-- 🖼️ **随机背景** - IndexedDB 缓存的随机背景图片系统
+- 🖼️ **随机背景** - 可自定义图片来源的随机背景
 - 📱 **响应式设计** - 完美适配桌面和移动设备
-- ⚡ **性能优化** - NProgress 进度条、Fancybox 图片预览
-- 📲 **PWA 支持** - 可安装为桌面/移动应用，支持离线访问
+- ⚡ **性能优化** - 加载进度条、图片预览
+- 📲 **PWA 支持** - 可安装为桌面或移动应用
 
 ## 🛠️ 技术栈
 
 ### 核心框架
-- **Vue 3.5** - 渐进式 JavaScript 框架
-- **TypeScript 5.9** - 类型安全的 JavaScript 超集
-- **Vite 7** - 下一代前端构建工具
-- **Pinia 3** - Vue 状态管理库
+- **React 19 + React Router 8** - 客户端单页应用
+- **Motion** - 结果卡和面板入场动画
+- **Paraglide** - 简体中文、日语和英语，消息文件位于 `messages/`
+- **TypeScript 7** - 类型安全的 JavaScript 超集
+- **Vite 8** - 下一代前端构建工具
 
 ### UI 框架
-- **Tailwind CSS 4.1** - 实用优先的 CSS 框架
+- **Tailwind CSS 4** - 实用优先的 CSS 框架
+- **[Cloudflare Kumo](https://kumo-ui.com/)** - 组件基础
 - **Lucide Icons** - 现代化 SVG 图标库
 
 ### 功能库
-- **Artalk 2.9** - 评论系统
-- **Fancybox 6** - 图片和内容预览
-- **NProgress** - 页面加载进度条
+- **Artalk** - 评论系统
+- **Prism** - 自定义代码语法高亮
 
 ### API 集成
 - **Cloudflare Workers API** - 搜索聚合后端
@@ -77,6 +78,8 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
+开发环境的 `/api/translate` 使用同一份 Pages Function。要测试实际翻译，在本地 `.env.local` 配置测试用的 `CHOOSEC_API_KEY`。缺少测试密钥时，接口返回 503。
+
 ### 构建生产版本
 ```bash
 bun run build
@@ -90,7 +93,7 @@ bun run preview
 ### 检查与测试
 
 ```bash
-bun run check  # Vue 类型检查和 Biome
+bun run check  # TypeScript 类型检查和 Biome
 bun run test   # Vitest
 ```
 
@@ -100,26 +103,18 @@ bun run test   # Vitest
 frontend/
 ├── public/              # 静态资源
 │   ├── favicon-*.png   # 网站图标
-│   └── sw.js           # Service Worker
+│   ├── manifest.webmanifest # PWA 安装清单
+│   └── sw.js           # 旧 Service Worker 退役入口
 ├── src/
 │   ├── api/            # API 接口
 │   │   └── search.ts   # 搜索和 VNDB API
-│   ├── components/     # Vue 组件
-│   │   ├── SearchHeader.vue      # 搜索头部
-│   │   ├── SearchResults.vue     # 搜索结果
-│   │   ├── PlatformNav.vue       # 平台导航
-│   │   ├── FloatingButtons.vue   # 浮动按钮
-│   │   ├── CommentsModal.vue     # 评论弹窗
-│   │   └── VndbPanel.vue         # 游戏信息面板
-│   ├── stores/         # Pinia 状态管理
-│   │   └── search.ts   # 搜索状态
-│   ├── utils/          # 工具函数
-│   │   └── imageDB.ts  # IndexedDB 图片缓存
-│   ├── types/          # TypeScript 类型定义
-│   │   ├── pace-js.d.ts
-│   │   └── artalk.d.ts
-│   ├── App.vue         # 根组件
-│   └── main.ts         # 入口文件
+│   ├── react/          # React 页面、状态和 Cloudflare Kumo 组件
+│   │   ├── main.tsx    # 客户端入口
+│   │   ├── SearchPage.tsx
+│   │   └── searchSession.ts
+│   ├── styles/         # 主题和全局样式
+│   ├── utils/          # 存储、主题和格式化
+│   └── types/          # TypeScript 类型定义
 ├── index.html          # HTML 模板
 ├── vite.config.ts      # Vite 配置
 ├── package.json        # 项目配置
@@ -242,7 +237,7 @@ bun run build
 
 ### 代码规范
 - 使用 TypeScript 编写代码
-- 遵循 Vue 3 Composition API 风格
+- 使用 TypeScript 编写 React 函数组件
 - 使用 Tailwind CSS 进行样式编写
 - 保持代码简洁和可读性
 
