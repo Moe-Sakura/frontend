@@ -1,7 +1,7 @@
 <template>
   <Dialog v-model:open="open">
     <DialogContent
-      v-if="searchStore.vndbInfo"
+      v-if="searchStore.vndbInfo && !uiStore.isPurchaseDialogOpen"
       :show-close-button="false"
       class="vndb-page inset-0 flex translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 shadow-2xl shadow-black/20
              max-w-none sm:max-w-none
@@ -132,9 +132,19 @@
               <!-- 标题和基本信息 -->
               <div class="flex-1 min-w-0">
                 <!-- 标题 -->
-                <h2 class="text-xl font-bold text-gray-800 dark:text-white leading-tight mb-1">
-                  {{ searchStore.vndbInfo.mainName }}
-                </h2>
+                <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="text-xl font-bold text-gray-800 dark:text-white leading-tight">
+                    {{ searchStore.vndbInfo.mainName }}
+                  </h2>
+                  <Button
+                    v-if="searchStore.purchaseLinks.length"
+                    type="button"
+                    class="rounded-full bg-gradient-to-r from-theme-primary to-theme-accent font-semibold text-white shadow-lg shadow-theme-primary/25 hover:brightness-110 has-[>svg]:px-4"
+                    @click="uiStore.openPurchaseDialog()"
+                  >
+                    <ShoppingCart class="size-4" />购买正版
+                  </Button>
+                </div>
                 <p v-if="searchStore.vndbInfo.originalTitle" class="text-sm text-gray-500 dark:text-slate-400 mb-0.5">
                   {{ searchStore.vndbInfo.originalTitle }}
                 </p>
@@ -621,6 +631,7 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   BookOpen,
+  ShoppingCart,
   ChevronLeft,
   ExternalLink,
   Star,

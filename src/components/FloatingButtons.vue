@@ -114,6 +114,13 @@
       </PopoverContent>
     </Popover>
 
+    <PurchaseDialog>
+      <button v-ripple type="button" aria-label="购买正版" title="购买正版" class="fab-button purchase-btn">
+        <span class="purchase-ring" aria-hidden="true" />
+        <ShoppingCart :size="20" />
+      </button>
+    </PurchaseDialog>
+
     <!-- 作品介绍按钮 -->
     <button
       v-show="searchStore.vndbInfo"
@@ -159,7 +166,8 @@ import { useSearchStore } from '@/stores/search'
 import { useUIStore } from '@/stores/ui'
 import { playTap, playButton, playTransitionUp, playTransitionDown, playSwipe } from '@/composables/useSound'
 import { throttle } from '@/composables/useDebounce'
-import { ArrowUp, X, Grid3x3, BookOpen, MessageSquare, History, Star, Circle, DollarSign, XCircle } from '@lucide/vue'
+import { ArrowUp, X, Grid3x3, BookOpen, ShoppingCart, MessageSquare, History, Star, Circle, DollarSign, XCircle } from '@lucide/vue'
+import PurchaseDialog from '@/components/PurchaseDialog.vue'
 import type { FunctionalComponent } from 'vue'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Badge } from '@/components/ui/badge'
@@ -347,6 +355,17 @@ onUnmounted(() => {
   }
 }
 
+/* 手机横屏下也要能放下含购物入口的六个按钮。 */
+@media (max-height: 430px) {
+  .floating-buttons:has(.purchase-btn) { gap: 6px; bottom: 10px; }
+  .floating-buttons:has(.purchase-btn) .fab-button {
+    width: min(44px, calc((100dvh - 50px) / 6));
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 40%;
+  }
+}
+
 .fab-button:hover {
   transform: translate3d(0, -4px, 0) scale(1.08);
   box-shadow: 
@@ -394,6 +413,41 @@ onUnmounted(() => {
   background: linear-gradient(135deg, rgb(251, 191, 36), rgb(245, 158, 11));
   color: white;
   border-color: rgba(251, 191, 36, 0.5);
+}
+
+.fab-button.purchase-btn {
+  border: none;
+  color: rgb(var(--brand-primary-dark));
+  box-shadow: 0 3px 16px rgba(var(--brand-primary), 0.24), var(--shadow-md);
+}
+
+.dark .purchase-btn { color: white; }
+
+/* 只让边框里的渐变旋转，不转动图标或遮住玻璃底。 */
+.purchase-ring {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.purchase-ring::before {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  background: conic-gradient(from 30deg, rgb(var(--brand-primary)), #ffcf75 12%, #fff 18%,
+    rgb(var(--brand-primary)) 22%, rgb(var(--brand-accent)) 51%, #a4eeff 64%,
+    white 68%, rgb(var(--brand-accent)) 72%, rgb(var(--brand-primary)));
+  animation: purchase-orbit 3s linear infinite;
+}
+
+@keyframes purchase-orbit { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .purchase-ring::before { animation: none; }
 }
 
 .vndb-btn {

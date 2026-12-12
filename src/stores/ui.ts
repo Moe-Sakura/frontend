@@ -72,6 +72,8 @@ export const useUIStore = defineStore('ui', () => {
   // 模态框状态
   const isCommentsModalOpen = ref(false)
   const isVndbPanelOpen = ref(false)
+  // 购买入口依赖本次查询的发行数据，不随会话恢复。
+  const isPurchaseDialogOpen = ref(false)
   const isSettingsModalOpen = ref(false)
   const isHistoryModalOpen = ref(false)
   const isKeyboardHelpOpen = ref(false)
@@ -106,6 +108,7 @@ export const useUIStore = defineStore('ui', () => {
   const hasOpenModal = computed(() => 
     isCommentsModalOpen.value || 
     isVndbPanelOpen.value || 
+    isPurchaseDialogOpen.value ||
     isSettingsModalOpen.value ||
     isHistoryModalOpen.value,
   )
@@ -114,6 +117,7 @@ export const useUIStore = defineStore('ui', () => {
     let count = 0
     if (isCommentsModalOpen.value) {count++}
     if (isVndbPanelOpen.value) {count++}
+    if (isPurchaseDialogOpen.value) {count++}
     if (isSettingsModalOpen.value) {count++}
     if (isHistoryModalOpen.value) {count++}
     return count
@@ -222,6 +226,7 @@ export const useUIStore = defineStore('ui', () => {
   function closeAllModals() {
     isCommentsModalOpen.value = false
     isVndbPanelOpen.value = false
+    isPurchaseDialogOpen.value = false
     isSettingsModalOpen.value = false
     isHistoryModalOpen.value = false
     isKeyboardHelpOpen.value = false
@@ -255,6 +260,11 @@ export const useUIStore = defineStore('ui', () => {
     }
   }
   
+  function openPurchaseDialog() {
+    closeAllModals()
+    isPurchaseDialogOpen.value = true
+  }
+
   // 打开设置模态框（互斥）
   function openSettingsModal() {
     closeAllModals()
@@ -530,6 +540,7 @@ export const useUIStore = defineStore('ui', () => {
     customCSS,
     isCommentsModalOpen,
     isVndbPanelOpen,
+    isPurchaseDialogOpen,
     isSettingsModalOpen,
     isHistoryModalOpen,
     showScrollToTop,
@@ -561,6 +572,7 @@ export const useUIStore = defineStore('ui', () => {
     toggleCommentsModal,
     openVndbPanel,
     toggleVndbPanel,
+    openPurchaseDialog,
     openSettingsModal,
     toggleSettingsModal,
     openHistoryModal,

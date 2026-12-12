@@ -81,6 +81,8 @@ export interface VndbTitleEntry {
 
 export interface VndbInfo {
   id?: string
+  /** 仅当 VNDB 唯一命中或标题/别名完全匹配时记录，避免把模糊首条当作购买目标。 */
+  matchedQuery?: string
   names: string[]
   aliases?: string[]
   mainName: string

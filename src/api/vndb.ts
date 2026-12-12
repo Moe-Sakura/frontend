@@ -246,8 +246,15 @@ export async function fetchVndbData(gameName: string): Promise<VndbInfo | null> 
     // 提取别名
     const aliases: string[] = result.aliases || []
 
+    // results: 1 是分页大小，不代表只有一个候选。多候选时只接受完整名称命中。
+    const query = gameName.trim().normalize('NFKC').toLowerCase()
+    const matched = data.more === false || [...names, result.alttitle, ...aliases].some(
+      name => name?.trim().normalize('NFKC').toLowerCase() === query,
+    )
+
     const finalResult: VndbInfo = {
       id: result.id || undefined,
+      matchedQuery: matched ? gameName.trim() : undefined,
       names: [...new Set(names)],
       aliases: aliases.length > 0 ? aliases : undefined,
       mainName,

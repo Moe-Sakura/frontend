@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
+import { ref, shallowRef, computed, watch } from 'vue'
+import { fetchVndbPurchases, type PurchaseLink } from '@/api/vndbPurchases'
 import { saveSearchState, loadSearchState } from '@/utils/persistence'
 import { useHistoryStore } from './history'
 import { useCacheStore } from './cache'
@@ -26,6 +27,25 @@ export const useSearchStore = defineStore('search', () => {
   const customApi = ref('')
   const platformResults = ref(new Map<string, PlatformData>())
   const vndbInfo = ref<VndbInfo | null>(null)
+  const purchaseLinks = shallowRef<PurchaseLink[]>([])
+  // 两处购买入口共享一次查询。缓存命中、刷新恢复也走这里，不把购买链接写入搜索快照。
+  const purchaseVnId = computed(() => {
+    const info = vndbInfo.value
+    return searchMode.value === 'game' && info?.matchedQuery?.toLowerCase() === searchQuery.value.trim().toLowerCase()
+      ? info.id : undefined
+  })
+  watch(purchaseVnId, async (id, _, onCleanup) => {
+    purchaseLinks.value = []
+    if (!id) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      const links = await fetchVndbPurchases(id, controller.signal)
+      if (!controller.signal.aborted) purchaseLinks.value = links
+    } catch {
+      // 发行数据不可用时隐藏入口，不影响主搜索及作品介绍。
+    }
+  })
   const isSearching = ref(false)
   const searchProgress = ref({ current: 0, total: 0 })
   const errorMessage = ref('')
@@ -246,6 +266,7 @@ export const useSearchStore = defineStore('search', () => {
     customApi,
     platformResults,
     vndbInfo,
+    purchaseLinks,
     isSearching,
     searchProgress,
     errorMessage,

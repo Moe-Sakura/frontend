@@ -126,6 +126,8 @@ export function useKeyboardShortcuts() {
 
   // 键盘事件处理
   function handleKeyDown(event: KeyboardEvent) {
+    // 购买弹窗内的键盘操作交给 Reka，避免快捷键打开其他面板。
+    if (event.target instanceof Element && event.target.closest('[data-local-shortcuts]')) return
     const key = event.key.toLowerCase()
     
     // Escape 键 - 总是处理（关闭面板）

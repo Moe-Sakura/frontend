@@ -225,7 +225,7 @@ export function useSearchOrchestration(
         // 失败也不该影响主搜索。
         fetchVndbData(queryForVndb).then((vndbData) => {
           // 竞态防护 #2：检查搜索词是否仍匹配（防止快速切换搜索时数据错乱）
-          if (vndbData && searchStore.searchQuery === queryForVndb) {
+          if (vndbData && searchStore.searchQuery.trim() === queryForVndb) {
             searchStore.vndbInfo = vndbData
             // 缓存 VNDB 数据
             cacheStore.cacheVndbInfo(queryForVndb, vndbData)
