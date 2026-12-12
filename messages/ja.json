@@ -195,6 +195,7 @@
   "tag_torrent": "BitTorrent / マグネット",
   "tag_mixed": "複数の配布先",
   "tag_slow": "速度制限あり",
+  "tag_online_play": "ブラウザでプレイ",
   "tag_direct": "直接ダウンロード",
   "tag_login": "ログインが必要",
   "tag_comment": "コメントが必要",

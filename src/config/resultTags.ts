@@ -12,6 +12,7 @@ import { m } from '@/paraglide/messages.js'
 import type { LucideIcon } from 'lucide-react'
 import {
   CheckCircle,
+  Gamepad2,
   User,
   Coins,
   MessageCircle,
@@ -78,6 +79,13 @@ export const RESULT_TAGS: readonly ResultTagMeta[] = [
   },
 
   // ========== 获取方式 ==========
+  {
+    key: 'OnlinePlay',
+    label: m.tag_online_play,
+    group: 'method',
+    icon: Gamepad2,
+    chipClass: 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border-teal-400 dark:border-teal-600',
+  },
   {
     key: 'NoReq',
     label: m.tag_direct,

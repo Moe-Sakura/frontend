@@ -195,6 +195,7 @@
   "tag_torrent": "BitTorrent / Magnet",
   "tag_mixed": "Mixed hosts",
   "tag_slow": "Speed limited",
+  "tag_online_play": "Play online",
   "tag_direct": "Direct download",
   "tag_login": "Login required",
   "tag_comment": "Comment required",
