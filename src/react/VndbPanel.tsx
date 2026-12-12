@@ -7,6 +7,8 @@ import { Loader } from '@cloudflare/kumo/components/loader'
 import { m } from '@/paraglide/messages.js'
 import { getLocale } from '@/paraglide/runtime.js'
 import { fetchGameVideoUrl, fetchVndbCharacters, fetchVndbQuotes } from '@/api/vndb'
+import { getAiTranslateApiUrl, getAiTranslateModel, getVideoParseApiUrl, getVndbApiBaseUrl, getVndbImageProxyUrl } from '@/api/config'
+import { createRequestCache } from './requestCache'
 import { translateAllContent } from '@/api/translate'
 import { japaneseTextLang } from '@/utils/textLang'
 import { formatDate, formatDevStatus, formatPlatform, formatRelation, getDevStatusColor, getTagCategoryClass, renderDescription } from '@/utils/vndbFormat'
@@ -21,6 +23,15 @@ import { RichText } from './RichText'
 import { VndbGallery } from './VndbGallery'
 import { Dialog } from './ui/dialog'
 import './vndb.css'
+
+const charactersCache = createRequestCache<Awaited<ReturnType<typeof fetchVndbCharacters>>>()
+const quotesCache = createRequestCache<Awaited<ReturnType<typeof fetchVndbQuotes>>>()
+const videoCache = createRequestCache<string | null>()
+const translations = createRequestCache<TranslateAllResult>()
+
+function hasText(value: TranslateAllResult) {
+  return Boolean(value.description || value.tags?.some(Boolean) || value.quotes?.some(Boolean))
+}
 
 const pill = 'min-h-8 px-2'
 const aliasChip = 'min-w-0 max-w-full whitespace-normal break-words'
@@ -70,26 +81,42 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
     if (!work.id) { return }
     const id = work.id
     let active = true
+    const base = getVndbApiBaseUrl()
     if (!work.characters) {
-      void fetchVndbCharacters(id).then((items) => { if (active) { setCharacters(items) } }).catch(() => { if (active) { setCharacters([]) } })
+      void charactersCache.load(JSON.stringify([base, getVndbImageProxyUrl(), id]), () => fetchVndbCharacters(id, true)).then((items) => { if (active) { setCharacters(items) } }).catch(() => { if (active) { setCharacters([]) } })
     }
     if (!work.quotes) {
-      void fetchVndbQuotes(id).then((items) => { if (active) { setQuotes(items) } }).catch(() => { if (active) { setQuotes([]) } })
+      void quotesCache.load(JSON.stringify([base, id]), () => fetchVndbQuotes(id, true)).then((items) => { if (active) { setQuotes(items) } }).catch(() => { if (active) { setQuotes([]) } })
     }
-    void fetchGameVideoUrl(id).then((url) => { if (active) { setVideo(url) } }).catch(() => { if (active) { setVideo(null) } })
+    void videoCache.load(JSON.stringify([getVideoParseApiUrl(), id]), () => fetchGameVideoUrl(id, true)).then((url) => { if (active) { setVideo(url) } }).catch(() => { if (active) { setVideo(null) } })
     return () => { active = false }
   }, [work.id, work.characters, work.quotes])
+
+  const translationKey = JSON.stringify([getAiTranslateApiUrl(), getAiTranslateModel(), getVndbApiBaseUrl(),
+    work.id ?? work.mainName, work.description, work.tags.map((tag) => tag.name), quotes?.map(({ quote }) => quote)])
+
+  // 仅查找用户已主动请求过的译文。打开面板不会调用翻译服务。
+  useEffect(() => {
+    const pending = translations.peek(translationKey)
+    if (!pending) { return }
+    let active = true
+    setTranslating(true)
+    void pending.then((value) => {
+      if (active) { setTranslation(value); setTranslationError(!hasText(value)) }
+    }, () => { if (active) { setTranslationError(true) } })
+      .finally(() => { if (active) { setTranslating(false) } })
+    return () => { active = false }
+  }, [translationKey])
 
   function translate() {
     setTranslating(true)
     setTranslationError(false)
-    void translateAllContent(work.description, work.tags.map((tag) => tag.name), (quotes ?? []).map(({ quote }) => quote))
-      .then((value) => {
-        setTranslation(value)
-        setTranslationError(!value.description && !value.tags?.some(Boolean) && !value.quotes?.some(Boolean))
-      })
-      .catch(() => { setTranslationError(true) })
-      .finally(() => { setTranslating(false) })
+    void translations.load(translationKey, () => translateAllContent(
+      work.description, work.tags.map((tag) => tag.name), (quotes ?? []).map(({ quote }) => quote),
+    ), hasText).then((value) => {
+      setTranslation(value)
+      setTranslationError(!hasText(value))
+    }).catch(() => { setTranslationError(true) }).finally(() => { setTranslating(false) })
   }
 
   function toggle(section: keyof typeof expanded) {

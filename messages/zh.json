@@ -55,7 +55,7 @@
   "background_saved": "背景图已保存",
   "background_save_error": "背景图保存失败",
   "link_copied": "链接已复制",
-  "share_copy_error": "复制失败，请复制地址栏链接",
+  "share_copy_error": "复制失败，请手动复制下方链接",
   "background_save": "保存背景图",
   "share": "分享搜索",
   "open_github": "访问 GitHub 仓库",
@@ -236,5 +236,18 @@
   "gateway_timeout": "网关超时",
   "request_failed": "请求失败",
   "stream_unavailable": "无法获取响应流",
-  "retry_search": "重试搜索"
+  "retry_search": "重试搜索",
+  "loaded_all": "已加载全部 {count} 条结果",
+  "no_filter_match": "没有同时满足所选渠道与方式的站点，试试放宽条件。",
+  "clear_filters": "清除筛选",
+  "search_finished": "搜索完成，共 {count} 条结果",
+  "dismiss_error": "关闭提示",
+  "error_details": "技术详情",
+  "backend_fallback": "所选节点无法连接，已切回默认节点",
+  "testing_backend": "测速中…",
+  "unreachable": "无法连接",
+  "deploy_backend": "部署后端",
+  "contribute_backend": "贡献 API",
+  "about_project": "关于项目",
+  "save_original": "打开原图，手动保存"
 }

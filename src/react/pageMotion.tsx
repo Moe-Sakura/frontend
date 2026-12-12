@@ -27,6 +27,7 @@ export function Wallpaper({ url, animations }: { url: string; animations: boolea
     style={{ backgroundImage: `url("${url}")` }}
     initial={animations ? { opacity: 0, transform: from } : false}
     animate={{ opacity: 1, transform: animations ? to : 'none' }}
+    exit={{ opacity: 0, transition: { duration: animations ? 1.5 : 0 } }}
     transition={animations ? {
       opacity: { duration: 1.5, ease: 'easeInOut' },
       transform: { duration: 12, ease: 'easeOut' },

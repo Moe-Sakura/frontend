@@ -4,7 +4,7 @@ import { m } from '@/paraglide/messages.js'
 import { Activity, Eye, Users, Wifi, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-const statusUrl = 'https://status.searchgal.top'
+export const statusUrl = 'https://status.searchgal.top'
 type Counts = { site_pv: number; site_uv: number }
 let visits: Promise<Counts | null> | undefined
 

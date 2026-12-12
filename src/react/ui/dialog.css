@@ -66,7 +66,8 @@
   padding: 12px;
   box-shadow: none;
 }
-.sg-code-surface > div[aria-hidden] { font-family: ui-monospace, monospace; }
+.sg-code-surface [aria-hidden] { font-family: ui-monospace, monospace; }
+.sg-code-surface .sg-code-editor, .sg-code-surface [aria-hidden] { white-space: pre; overflow-wrap: normal; }
 #Comments, .atk-layer-wrap {
   --at-color-main: var(--sg-accent);
   --at-color-font: var(--text-color-kumo-default);

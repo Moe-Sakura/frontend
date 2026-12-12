@@ -55,7 +55,7 @@
   "background_saved": "Background saved",
   "background_save_error": "Could not save the background image",
   "link_copied": "Link copied",
-  "share_copy_error": "Could not copy the link",
+  "share_copy_error": "Copy failed. Copy the link below manually.",
   "background_save": "Save background",
   "share": "Share search",
   "open_github": "Open GitHub repository",
@@ -236,5 +236,18 @@
   "gateway_timeout": "Gateway timeout",
   "request_failed": "Request failed",
   "stream_unavailable": "Could not read the response stream",
-  "retry_search": "Retry search"
+  "retry_search": "Retry search",
+  "loaded_all": "Loaded all {count} results",
+  "no_filter_match": "No results match these filters. Try a broader selection.",
+  "clear_filters": "Clear filters",
+  "search_finished": "Search complete · {count} results",
+  "dismiss_error": "Dismiss",
+  "error_details": "Technical details",
+  "backend_fallback": "The selected server is unreachable. Switched to the default server.",
+  "testing_backend": "Checking…",
+  "unreachable": "Unreachable",
+  "deploy_backend": "Deploy a backend",
+  "contribute_backend": "Contribute an API",
+  "about_project": "About the project",
+  "save_original": "Open the original image to save it"
 }

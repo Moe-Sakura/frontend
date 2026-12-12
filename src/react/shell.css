@@ -17,3 +17,40 @@
 [data-base-ui-portal] > [role="presentation"]:has(~ .sg-dialog.no-motion) {
   transition: none;
 }
+.search-command-bar .back-top, .search-command-bar .back-top > span:has(svg) {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+}
+.search-controls .search-box[data-loading] {
+  box-shadow: var(--sg-shadow), 0 0 16px rgba(var(--brand-primary), .35);
+}
+.sg-feedback, .sg-fallback {
+  position: fixed;
+  z-index: 70;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  background: var(--sg-surface);
+  color: var(--text-color-kumo-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--sg-shadow);
+  font-size: 14px;
+}
+.sg-feedback {
+  pointer-events: none;
+  bottom: max(70px, calc(env(safe-area-inset-bottom) + 64px));
+  width: max-content;
+  max-width: calc(100% - 32px);
+}
+.sg-fallback {
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  width: min(460px, calc(100% - 32px));
+}
+#Comments .atk-comment-highlight {
+  outline: 2px solid var(--sg-accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-lg);
+}

@@ -55,7 +55,7 @@
   "background_saved": "背景画像を保存しました",
   "background_save_error": "背景画像を保存できませんでした",
   "link_copied": "リンクをコピーしました",
-  "share_copy_error": "リンクをコピーできませんでした",
+  "share_copy_error": "コピーできませんでした。下のリンクを手動でコピーしてください。",
   "background_save": "背景画像を保存",
   "share": "検索を共有",
   "open_github": "GitHub リポジトリを開く",
@@ -236,5 +236,18 @@
   "gateway_timeout": "ゲートウェイがタイムアウトしました",
   "request_failed": "リクエストに失敗しました",
   "stream_unavailable": "応答ストリームを読み込めませんでした",
-  "retry_search": "検索をやり直す"
+  "retry_search": "検索をやり直す",
+  "loaded_all": "全 {count} 件を読み込みました",
+  "no_filter_match": "条件に合う結果がありません。絞り込み条件を変更してください。",
+  "clear_filters": "絞り込みを解除",
+  "search_finished": "検索完了 · {count} 件",
+  "dismiss_error": "閉じる",
+  "error_details": "技術情報",
+  "backend_fallback": "選択したサーバーに接続できないため、既定のサーバーに戻しました。",
+  "testing_backend": "測定中…",
+  "unreachable": "接続できません",
+  "deploy_backend": "バックエンドをデプロイ",
+  "contribute_backend": "API を提供",
+  "about_project": "プロジェクトについて",
+  "save_original": "元の画像を開いて保存"
 }

@@ -1,5 +1,6 @@
 import { Badge } from '@cloudflare/kumo/components/badge'
-import { Banner } from '@cloudflare/kumo/components/banner'
+import { SearchFailure } from './SearchFailure'
+import { ScrollTop } from './ScrollTop'
 import { Button } from '@cloudflare/kumo/components/button'
 import { InputGroup } from '@cloudflare/kumo/components/input-group'
 import { Link as KumoLink } from '@cloudflare/kumo/components/link'
@@ -10,14 +11,17 @@ import { Tabs } from '@cloudflare/kumo/components/tabs'
 import { Toolbar } from '@cloudflare/kumo/components/toolbar'
 import { m } from '@/paraglide/messages.js'
 import { getLocale, getTextDirection, setLocale } from '@/paraglide/runtime.js'
-import { ArrowUp, Grid3X3, Download, Gamepad2, History, Info, Keyboard, MessageCircle, CornerDownLeft, Wrench, Search, Settings, Share2, ShoppingCart, X } from 'lucide-react'
+import { Grid3X3, Download, Gamepad2, History, Info, Keyboard, MessageCircle, CornerDownLeft, Wrench, Search, Settings, Share2, ShoppingCart, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import * as motion from 'motion/react-m'
 import { enter, ripple, Wallpaper } from './pageMotion'
 import { useLocation, useNavigate } from 'react-router'
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { searchGameStream } from '@/api/search'
-import { fetchVndbData } from '@/api/vndb'
+import { lookupWork, rememberWorkPanel, wasWorkOpen } from './workSession'
+import { shouldFallBackFromApi } from '@/utils/apiHealth'
+import { copyText } from './clipboard'
+import { imageFilename, useWallpaper } from './useWallpaper'
 import { DEFAULT_API_CONFIG } from './preferencesDefaults'
 import { applyCustomCSS, applyCustomHTML, applyCustomJS, loadCustomCSS, saveCustomCSS, watchSystemTheme, applyTheme } from '@/utils/theme'
 import { loadSearchHistory, loadSearchState, saveAllSearchHistory, saveSearchHistory, saveSearchState } from '@/utils/persistence'
@@ -37,7 +41,7 @@ import { readSearchDraft, saveSearchDraft } from './searchDraft'
 import type { SitePanel } from './searchLocation'
 import { createSearchSession } from './searchSession'
 import type { SearchRequest } from './searchSession'
-import { playSwipe, playSelect, playType, syncSoundWithSettings } from '@/composables/useSound'
+import { playSwipe, playSelect, playType, playTap, playTransitionUp, playTransitionDown, playNotification, playCelebration, playCaution, syncSoundWithSettings } from '@/composables/useSound'
 import './shell.css'
 
 const SettingsPanel = lazy(() => import('./SettingsPanel').then(({ SettingsPanel }) => ({ default: SettingsPanel })))
@@ -75,7 +79,8 @@ export function SearchPage() {
   const reducedMotion = useSyncExternalStore(subscribeToMotion, () => motionPreference.matches)
   const [locale, setAppLocale] = useState(getLocale)
   const params = new URLSearchParams(location.search)
-  const sitePanel = readSitePanel(params)
+  const commentLink = /^#atk-comment-\d+$/.test(location.hash)
+  const sitePanel = commentLink ? 'comments' : readSitePanel(params)
   const preferences = getPreferences()
   const settings = useSyncExternalStore(preferences.subscribe, preferences.getSnapshot)
   const [appearance, setAppearance] = useState(readAppearance)
@@ -102,13 +107,16 @@ export function SearchPage() {
     }
     return { query: '', mode: 'game', api: settings.customApi }
   })
-  const [workPanel, setWorkPanel] = useState<WorkPanel | null>(null)
-  const panel = sitePanel ?? workPanel
-  const animations = settings.enableAnimations && !reducedMotion
-  const [background, setBackground] = useState('')
-  const [announcement, setAnnouncement] = useState('')
   const restore = saved && draft.query === saved.searchQuery && draft.mode === saved.searchMode && draft.api === saved.customApi
   const [work, setWork] = useState<VndbInfo | null>(() => restore ? saved.vndbInfo : null)
+  const [workPanel, setWorkPanel] = useState<WorkPanel | null>(() =>
+    !sitePanel && work && wasWorkOpen(work) ? 'vndb' : null)
+  const panel = sitePanel ?? workPanel
+  const animations = settings.enableAnimations && !reducedMotion
+  const [announcement, setAnnouncement] = useState('')
+  const [manualShare, setManualShare] = useState('')
+  const [manualImage, setManualImage] = useState('')
+  const previousPanel = useRef(panel)
   const inputRef = useRef<HTMLInputElement>(null)
   const scrollTarget = useRef<SearchRequest | null>(null)
   const lastSaved = useRef<SearchRequest | null>(null)
@@ -157,29 +165,74 @@ export function SearchPage() {
     applyCustomJS(settings.customJS)
   }, [settings.customJS])
 
+  const background = useWallpaper(settings.backgroundImageApiUrl, draft.query, horizontalTools)
+
   useEffect(() => {
-    const image = new Image()
-    image.fetchPriority = 'low'
-    image.decoding = 'async'
-    try {
-      const url = new URL(settings.backgroundImageApiUrl || DEFAULT_API_CONFIG.backgroundImageApiUrl, window.location.href)
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') { return }
-      url.searchParams.set('t', String(Date.now()))
-      image.onload = () => { setBackground(url.href) }
-      image.src = url.href
-    } catch {
+    if (panel !== previousPanel.current) {
+      if (panel) { playTransitionUp() } else { playTransitionDown() }
+      previousPanel.current = panel
+    }
+    rememberWorkPanel(panel === 'vndb' ? work : null)
+  }, [panel, work])
+
+  useEffect(() => {
+    if (state.status === 'error') { playCaution() }
+  }, [state.status])
+
+  useEffect(() => {
+    if (!announcement) { return }
+    const timer = window.setTimeout(() => setAnnouncement(''), 3000)
+    return () => window.clearTimeout(timer)
+  }, [announcement])
+
+  useEffect(() => {
+    const selected = draft.api.trim()
+    if (!/^https?:\/\//i.test(selected)) { return }
+    let active = true
+    queueMicrotask(async () => {
+      if (!active) { return }
+      const fallback = await shouldFallBackFromApi(selected)
+      if (!active || !fallback) { return }
+      // 探活只改变对应的节点，不覆盖等待期间输入的新关键词或另一条已保存配置。
+      const current = readSearchDraft()
+      if (current?.api.trim() === selected) { saveSearchDraft({ ...current, api: '' }) }
+      setDraft((value) => value.api.trim() === selected ? { ...value, api: '' } : value)
+      if (preferences.getSnapshot().customApi === selected) { preferences.update({ customApi: '' }) }
+      const last = loadSearchState()
+      if (last?.customApi === selected) { saveSearchState({ ...last, customApi: '' }) }
+      setAnnouncement(m.backend_fallback())
+    })
+    return () => { active = false }
+  }, [draft.api, preferences])
+
+  const closePanel = useCallback(() => {
+    if (!sitePanel) { setWorkPanel(null); return }
+    if (!commentLink && location.state?.searchGalPanel) {
+      void navigate(-1)
       return
     }
-    return () => { image.onload = null }
-  }, [settings.backgroundImageApiUrl])
+    const search = writeSitePanel(new URLSearchParams(location.search), null).toString()
+    void navigate({ search, hash: commentLink ? '' : location.hash }, { replace: true })
+  }, [commentLink, location.hash, location.search, location.state, navigate, sitePanel])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) { return }
-      if (event.altKey || event.ctrlKey || event.metaKey || panel) { return }
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.defaultPrevented) { return }
+      const key = event.key.toLowerCase()
+      if (panel) {
+        const toggles: Record<string, string> = { ',': 'settings', c: 'comments', v: 'vndb', y: 'history', '?': 'keyboard' }
+        if (key === 'h' || toggles[key] === panel) {
+          event.preventDefault()
+          closePanel()
+          if (key === 'h') { window.scrollTo({ top: 0 }) }
+        }
+        return
+      }
       if (event.key === '/') {
         event.preventDefault()
+        playTap()
         inputRef.current?.focus()
       }
       const openPanel = (next: SitePanel) => {
@@ -194,15 +247,15 @@ export function SearchPage() {
         case 'y': openPanel('history'); break
         case 'n': document.getElementById('platform-navigation')?.click(); break
         case 'h': {
-          const home = { query: '', mode: 'game', api: settings.customApi } as const
-          setDraft(home)
-          saveSearchDraft(home)
-          if (location.search || location.hash || location.pathname !== '/') { void navigate('/') }
+          playSwipe()
+          setNavigationOpen(false)
+          window.scrollTo({ top: 0, behavior: animations ? 'smooth' : 'auto' })
           break
         }
-        case 't': window.scrollTo({ top: 0, behavior: animations ? 'smooth' : 'auto' }); break
+        case 't': playSwipe(); window.scrollTo({ top: 0, behavior: animations ? 'smooth' : 'auto' }); break
         case '[':
         case ']': {
+          playSwipe()
           const cards = Array.from(document.querySelectorAll('.result-card'))
           const candidate = event.key === '['
             ? cards.reverse().find((card) => card.getBoundingClientRect().top < -6)
@@ -214,7 +267,7 @@ export function SearchPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => { window.removeEventListener('keydown', onKey) }
-  }, [animations, location.hash, location.pathname, location.search, navigate, panel, settings.customApi, work])
+  }, [animations, closePanel, location.hash, location.search, navigate, panel, work])
 
   // 和线上保持一致，三个站点返回或搜索结束后滚到结果。恢复页面时不抢滚动位置。
   useEffect(() => {
@@ -228,7 +281,9 @@ export function SearchPage() {
     const request = state.request
     if (!request || state.status !== 'complete' || lastSaved.current === request) { return }
     lastSaved.current = request
+    playCelebration()
     const resultCount = Array.from(state.platforms.values()).reduce((sum, platform) => sum + platform.items.length, 0)
+    setAnnouncement(m.search_finished({ count: resultCount }))
     saveSearchHistory({ query: request.query, mode: request.mode, resultCount, timestamp: Date.now() })
     const history = loadSearchHistory()
     if (history.length > 50) { saveAllSearchHistory(history.slice(0, 50)) }
@@ -236,7 +291,7 @@ export function SearchPage() {
 
   useEffect(() => {
     const request = state.request
-    if (!request || state.status !== 'complete' || !state.platforms.size) { return }
+    if (!request || state.status !== 'complete' || (!state.platforms.size && !work)) { return }
     saveSearchState({
       searchQuery: request.query,
       searchMode: request.mode,
@@ -264,15 +319,6 @@ export function SearchPage() {
     saveSearchDraft(next)
   }
 
-  function closePanel() {
-    if (!sitePanel) { setWorkPanel(null); return }
-    if (location.state?.searchGalPanel) {
-      void navigate(-1)
-    } else {
-      void navigate({ search: writeSitePanel(params, null).toString(), hash: location.hash }, { replace: true })
-    }
-  }
-
   function panelTarget(next: SitePanel) {
     return { search: writeSitePanel(params, next).toString(), hash: location.hash }
   }
@@ -281,13 +327,19 @@ export function SearchPage() {
     const query = input.query.trim()
     if (!query) { return }
     const request = { ...input, query }
+    const previous = session.getSnapshot()
+    void session.start(request)
+    const started = session.getSnapshot()
+    if (previous === started) { return }
     searchRequest.current = request
     playSwipe()
+    setWorkPanel(null)
     setWork(null)
-    void session.start(request)
-    scrollTarget.current = session.getSnapshot().request
+    setManualShare('')
+    setAnnouncement('')
+    scrollTarget.current = started.request
     if (request.mode === 'game') {
-      void fetchVndbData(query).then((value) => {
+      void lookupWork(query).then((value) => {
         if (searchRequest.current === request) { setWork(value) }
       }).catch(() => {})
     }
@@ -300,6 +352,8 @@ export function SearchPage() {
   }
 
   async function saveBackground() {
+    playSwipe()
+    setManualImage('')
     try {
       const response = await fetch(background)
       if (!response.ok) { throw new Error(m.background_read_error()) }
@@ -307,24 +361,30 @@ export function SearchPage() {
       const url = URL.createObjectURL(image)
       const link = document.createElement('a')
       link.href = url
-      link.download = `searchgal-background.${image.type.split('/')[1] || 'jpg'}`
+      link.download = imageFilename(response.url || background, image.type)
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 0)
+      playCelebration()
       setAnnouncement(m.background_saved())
     } catch {
-      setAnnouncement(m.background_save_error())
+      window.open(background, '_blank', 'noopener,noreferrer')
+      setManualImage(background)
+      playNotification()
     }
   }
 
   async function shareSearch() {
     if (!state.request) { return }
-    try {
-      const url = new URL(window.location.origin)
-      url.search = writeSearchLocation(url.searchParams, state.request).toString()
-      await navigator.clipboard.writeText(url.href)
+    playTap()
+    const url = new URL(window.location.origin)
+    url.search = writeSearchLocation(url.searchParams, state.request).toString()
+    if (await copyText(url.href)) {
+      playNotification()
+      setManualShare('')
       setAnnouncement(m.link_copied())
-    } catch {
-      setAnnouncement(m.share_copy_error())
+    } else {
+      playCaution()
+      setManualShare(url.href)
     }
   }
 
@@ -333,7 +393,7 @@ export function SearchPage() {
       onPointerDownCapture={animations ? ripple : undefined}>
       <div id="background-container" className="fixed inset-0 z-background overflow-hidden gpu-layer">
         <div id="background-pattern" className={`absolute inset-0 transition-opacity duration-800 ${background ? 'opacity-0' : ''}`} />
-        {background && <Wallpaper key={background} url={background} animations={animations} />}
+        <AnimatePresence>{background && <Wallpaper key={background} url={background} animations={animations} />}</AnimatePresence>
         <div className="wallpaper-overlay absolute inset-0 z-backdrop" />
       </div>
       <header className="app-header">
@@ -345,8 +405,15 @@ export function SearchPage() {
           <LinkButton className="toolbar-button keyboard-button" to={panelTarget('keyboard')} state={sitePanelState} data-panel-trigger="keyboard" aria-label={m.keyboard()}><Keyboard size={20} /></LinkButton>
           <LinkButton className="toolbar-button settings-button" to={panelTarget('settings')} state={sitePanelState} data-panel-trigger="settings" aria-label={m.settings()}><Settings size={20} /></LinkButton>
         </Toolbar>
-        <output className="sr-only">{announcement}</output>
+        <output className={settings.enableNotifications && announcement ? 'sg-feedback' : 'sr-only'}>{announcement}</output>
       </header>
+      {(manualShare || manualImage) && <div className="sg-fallback space-y-2" role="status">
+        {manualShare && <label className="block">{m.share_copy_error()}
+          <input className="block w-full rounded border p-2" readOnly value={manualShare} onFocus={(event) => event.currentTarget.select()} />
+        </label>}
+        {manualImage && <KumoLink href={manualImage} target="_blank" rel="noopener noreferrer">{m.save_original()}</KumoLink>}
+        <Button type="button" size="sm" variant="secondary" onClick={() => { setManualShare(''); setManualImage('') }}>{m.close()}</Button>
+      </div>}
       <main className="app-main">
         <div className="search-region">
           <div className="search-content">
@@ -356,7 +423,8 @@ export function SearchPage() {
               startSearch()
             }}>
               <div className="search-controls">
-                <InputGroup size="lg" className="search-box">
+                <InputGroup size="lg" className="search-box" disabled={loading} data-loading={loading || undefined}
+                  style={loading ? { backgroundImage: `linear-gradient(to right, rgba(var(--brand-primary), .17) ${progress}%, transparent ${progress}%)` } : undefined}>
                   <InputGroup.Addon className="search-icon">{loading ? <Loader size="sm" aria-label={m.loading()} /> : <Search size={21} />}</InputGroup.Addon>
                   <InputGroup.Input type="search" ref={inputRef} className="search-input" required
                     aria-label={m.search_label()} value={draft.query}
@@ -394,15 +462,15 @@ export function SearchPage() {
               }))} />
             </motion.fieldset>
           </div>
-          {state.error && <Banner role="alert" variant="error" description={state.error} action={
-            <Banner.Action onClick={() => { startSearch(state.request ?? draft) }}>{m.retry_search()}</Banner.Action>
-          } />}
+          {state.error && <SearchFailure error={state.error} dismiss={session.cancel} retry={() => {
+            startSearch({ ...(state.request ?? draft), api: draft.api })
+          }} />}
         </div>
         <UsageNotice animations={animations} />
-        <Results platforms={state.platforms} complete={state.status === 'complete'} animations={animations} {...settings} />
+        <Results key={state.generation} platforms={state.platforms} complete={state.status === 'complete'} animations={animations} {...settings} />
         <Toolbar orientation={horizontalTools ? 'horizontal' : 'vertical'} className="search-command-bar z-floating" aria-label={m.source_navigation()}>
-          {state.platforms.size > 0 && <Toolbar.Button type="button" shape="square" className="fab-button" aria-label={m.back_top()} onClick={() => { window.scrollTo({ top: 0, behavior: animations ? 'smooth' : 'auto' }) }}><ArrowUp size={20} /></Toolbar.Button>}
-          {state.platforms.size > 0 && <Popover open={navigationOpen} onOpenChange={setNavigationOpen}>
+          <ScrollTop animations={animations} />
+          {state.platforms.size > 0 && <Popover open={navigationOpen} onOpenChange={(open) => { setNavigationOpen(open); if (open) { playTransitionUp() } else { playTransitionDown() } }}>
             <Popover.Trigger asChild><Toolbar.Button type="button" shape="square" className="fab-button nav-btn" aria-label={m.open_navigation()} id="platform-navigation"><Grid3X3 size={20} /></Toolbar.Button></Popover.Trigger>
             <Popover.Content side="top" align="end" sideOffset={12} className={`${animations ? '' : 'no-motion'} nav-panel z-floating flex max-h-[60dvh] w-72 max-w-[calc(100vw-2rem)] flex-col rounded-2xl`}>
                 <div className="nav-header flex shrink-0 items-center gap-2 px-4 py-3">
@@ -416,7 +484,7 @@ export function SearchPage() {
                 <ul className="custom-scrollbar min-h-0 space-y-1 overflow-y-auto p-2">{Array.from(state.platforms.values(), ({ name, items, color }, index) => {
                   const Icon = getPlatformIconComponent(color)
                   return <motion.li key={name} {...enter(animations, 8, Math.min(index, 8) * 0.03, 0.3)}>
-                    <KumoLink variant="plain" className="nav-item flex items-center gap-3 rounded-xl px-3 py-2.5" href={`#platform-${encodeURIComponent(name)}`} onClick={() => { setNavigationOpen(false) }}>
+                    <KumoLink variant="plain" className="nav-item flex items-center gap-3 rounded-xl px-3 py-2.5" href={`#platform-${encodeURIComponent(name)}`} onClick={() => { playSwipe(); setNavigationOpen(false) }}>
                       <span className="section-icon grid size-8 shrink-0 place-items-center"><Icon size={14} /></span>
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">{name}</span><Badge variant="blue">{items.length}</Badge>
                     </KumoLink>
@@ -448,11 +516,14 @@ export function SearchPage() {
                 {panel === 'settings' && (
                   <SettingsPanel locale={locale} onLocaleChange={(next) => {
                     void Promise.resolve(setLocale(next, { reload: false })).then(() => { setAppLocale(next) })
-                  }} settings={{ ...settings, customApi: draft.api }} appearance={appearance} onSave={(next, look) => {
+                  }} settings={{ ...settings, customApi: draft.api }} appearance={appearance}
+                  onAppearanceChange={(look) => { saveAppearance(look); setAppearance(look) }}
+                  onSoundChange={(enableSound) => preferences.update({ enableSound })}
+                  onSave={(next) => {
                     preferences.update(next)
+                    const last = loadSearchState()
+                    if (last && last.customApi !== next.customApi) { saveSearchState({ ...last, customApi: next.customApi }) }
                     saveCustomCSS(next.customCSS)
-                    saveAppearance(look)
-                    setAppearance(look)
                     updateDraft({ ...draft, api: next.customApi })
                     closePanel()
                   }} />
@@ -462,7 +533,7 @@ export function SearchPage() {
                   closePanel()
                   window.requestAnimationFrame(() => inputRef.current?.focus())
                 }} />}
-                {panel === 'comments' && <CommentsPanel />}
+                {panel === 'comments' && <CommentsPanel hash={location.hash} />}
                 {panel === 'keyboard' && <div className="max-h-[60dvh] space-y-4 px-5 py-4">{SHORTCUT_GROUPS.map(({ id, label, icon: GroupIcon, items }) => <section key={id}>
                   <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"><GroupIcon size={12} />{label()}</h3>
                   <dl className="space-y-2">{items.map(({ key, label: action, icon: Icon, iconClass }) => <div key={key} className="flex items-center justify-between gap-3 py-2 text-sm">

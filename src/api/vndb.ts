@@ -66,7 +66,7 @@ function replaceVndbUrls(vndbInfo: VndbInfo) {
 /**
  * 获取游戏 PV 视频 URL
  */
-export async function fetchGameVideoUrl(vndbId: string): Promise<string | null> {
+export async function fetchGameVideoUrl(vndbId: string, throwOnFailure = false): Promise<string | null> {
   if (!vndbId) {return null}
 
   try {
@@ -76,11 +76,12 @@ export async function fetchGameVideoUrl(vndbId: string): Promise<string | null> 
       body: JSON.stringify({ vndb_id: vndbId }),
     })
 
-    if (!response.ok) {return null}
+    if (!response.ok) { throw new Error(`Video API error: ${response.status}`) }
 
     const data: VideoParseResult = await response.json()
     return data.success && data.video_url ? data.video_url : null
-  } catch {
+  } catch (error) {
+    if (throwOnFailure) { throw error }
     return null
   }
 }
@@ -296,7 +297,7 @@ export async function fetchVndbData(gameName: string): Promise<VndbInfo | null> 
 /**
  * 获取 VNDB 角色列表
  */
-export async function fetchVndbCharacters(vnId: string): Promise<VndbCharacter[]> {
+export async function fetchVndbCharacters(vnId: string, throwOnFailure = false): Promise<VndbCharacter[]> {
   try {
     const response = await fetch(`${getVndbApiBaseUrl()}/character`, {
       method: 'POST',
@@ -355,7 +356,8 @@ export async function fetchVndbCharacters(vnId: string): Promise<VndbCharacter[]
     }
 
     return characters
-  } catch {
+  } catch (error) {
+    if (throwOnFailure) { throw error }
     return []
   }
 }
@@ -363,7 +365,7 @@ export async function fetchVndbCharacters(vnId: string): Promise<VndbCharacter[]
 /**
  * 获取 VNDB 名言列表
  */
-export async function fetchVndbQuotes(vnId: string): Promise<VndbQuote[]> {
+export async function fetchVndbQuotes(vnId: string, throwOnFailure = false): Promise<VndbQuote[]> {
   try {
     const response = await fetch(`${getVndbApiBaseUrl()}/quote`, {
       method: 'POST',
@@ -398,8 +400,8 @@ export async function fetchVndbQuotes(vnId: string): Promise<VndbQuote[]> {
     )
 
     return quotes
-  } catch {
+  } catch (error) {
+    if (throwOnFailure) { throw error }
     return []
   }
 }
-

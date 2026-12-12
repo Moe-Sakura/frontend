@@ -1,9 +1,10 @@
 import { Badge } from '@cloudflare/kumo/components/badge'
+import { Loader } from '@cloudflare/kumo/components/loader'
 import { Button } from '@cloudflare/kumo/components/button'
 import { m } from '@/paraglide/messages.js'
 import { japaneseTextLang } from '@/utils/textLang'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
 import { Dialog } from './ui/dialog'
 
@@ -16,6 +17,7 @@ export function VndbGallery({ images, index, onIndexChange, animations, onClose 
   animations: boolean
   onClose: () => void
 }) {
+  const [loaded, setLoaded] = useState('')
   const touchStart = useRef<number | null>(null)
   const suppressClick = useRef(false)
   useEffect(() => {
@@ -50,7 +52,8 @@ export function VndbGallery({ images, index, onIndexChange, animations, onClose 
         if (suppressClick.current) { suppressClick.current = false; return }
         onClose()
       }}>
-        <img src={item.url} alt={item.caption} className="max-h-[90dvh] max-w-[95vw] rounded-lg object-contain shadow-2xl" />
+        {loaded !== item.url && <Loader className="absolute" aria-label={m.loading()} />}
+        <img key={item.url} src={item.url} alt={item.caption} onLoad={() => setLoaded(item.url)} onError={() => setLoaded(item.url)} className="max-h-[90dvh] max-w-[95vw] rounded-lg object-contain shadow-2xl" />
       </Button>
       <p lang={japaneseTextLang(item.caption)} className="pointer-events-none absolute bottom-4 max-w-[80%] rounded-lg bg-black/60 px-4 py-2 text-center text-sm">{item.caption}</p>
       {images.length > 1 && <>

@@ -12,6 +12,23 @@ import { m } from '@/paraglide/messages.js'
 
 import type { PlatformResult, VndbApiItem } from '@/types/vndb'
 
+export function httpSearchMessage(status: number) {
+  const statusMessages: Record<number, string> = {
+    400: m.bad_request(),
+    401: m.unauthorized(),
+    403: m.forbidden(),
+    404: m.endpoint_missing(),
+    405: m.method_not_allowed(),
+    408: m.request_timeout(),
+    429: m.too_many_requests(),
+    500: m.internal_error(),
+    502: m.bad_gateway(),
+    503: m.service_unavailable(),
+    504: m.gateway_timeout(),
+  }
+  return statusMessages[status] || m.request_failed()
+}
+
 // ============================================
 // 向后兼容：重新导出其他模块的函数和类型
 // ============================================
@@ -138,20 +155,7 @@ export async function searchGameStream(
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}))
-      const statusMessages: Record<number, string> = {
-        400: m.bad_request(),
-        401: m.unauthorized(),
-        403: m.forbidden(),
-        404: m.endpoint_missing(),
-        405: m.method_not_allowed(),
-        408: m.request_timeout(),
-        429: m.too_many_requests(),
-        500: m.internal_error(),
-        502: m.bad_gateway(),
-        503: m.service_unavailable(),
-        504: m.gateway_timeout(),
-      }
-      const message = errorData.error || statusMessages[response.status] || m.request_failed()
+      const message = errorData.error || httpSearchMessage(response.status)
       throw new Error(`[${response.status}] ${message}`)
     }
 

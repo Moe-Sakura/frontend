@@ -11,7 +11,11 @@ import { m } from '@/paraglide/messages.js'
 import { isLocale, locales } from '@/paraglide/runtime.js'
 import type { Locale } from '@/paraglide/runtime.js'
 import { CodeXml, History, Monitor, Moon, Palette, RotateCcw, Server, SlidersHorizontal, Sun, Volume2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from '@cloudflare/kumo/components/link'
+import { isApiReachable } from '@/utils/apiHealth'
+import { playTap, playToggleOn, playToggleOff, syncSoundWithSettings } from '@/composables/useSound'
+import repositoryData from '@/data/repository-opengraph.json'
 import apiData from '@/data/api.json'
 import { DEFAULT_THEME_PRESET, getThemePreset, THEME_PRESETS } from '@/config/themePresets'
 import { DEFAULT_RADIUS_PERCENT, percentToRem } from '@/utils/radius'
@@ -57,15 +61,56 @@ const toggles = [
   ['autoLoadMore', m.auto_load_more],
 ] as const
 
-export function SettingsPanel({ settings, appearance, locale, onLocaleChange, onSave }: {
+function BackendOptions({ selected, onSelect }: { selected: string; onSelect: (url: string) => void }) {
+  const [latency, setLatency] = useState<Record<string, number | null>>({})
+  useEffect(() => {
+    let active = true
+    for (const { url } of apiData.servers) {
+      queueMicrotask(async () => {
+        if (!active) { return }
+        const start = performance.now()
+        const ok = await isApiReachable(url, 5000)
+        const elapsed = Math.round(performance.now() - start)
+        if (active) { setLatency((prev) => ({ ...prev, [url]: ok ? elapsed : null })) }
+      })
+    }
+    return () => { active = false }
+  }, [])
+  return <div className="space-y-3">
+    <Radio.Group legend={m.pick_backend()} value={selected || apiData.servers[0]?.url}
+      onValueChange={(url) => { if (url) { playTap(); onSelect(url) } }}>
+      {apiData.servers.map(({ url, label }) => {
+        const ms = latency[url]
+        return <Radio.Item key={url} value={url} label={<span className="inline-flex flex-wrap items-center gap-2">
+          {label}<span className="text-xs text-muted-foreground tabular-nums">{ms === undefined ? m.testing_backend() : ms === null ? m.unreachable() : `${ms} ms`}</span>
+        </span>} />
+      })}
+    </Radio.Group>
+    <div className="flex flex-wrap gap-4 text-sm">
+      <Link variant="plain" target="_blank" rel="noopener noreferrer" href={apiData.deployUrl}>{m.deploy_backend()}</Link>
+      <Link variant="plain" target="_blank" rel="noopener noreferrer" href={apiData.contributeUrl}>{m.contribute_backend()}</Link>
+    </div>
+  </div>
+}
+
+export function SettingsPanel({ settings, appearance: look, locale, onLocaleChange, onAppearanceChange: setLook, onSoundChange, onSave }: {
   settings: UserSettings
   appearance: Appearance
   locale: Locale
   onLocaleChange: (locale: Locale) => void
-  onSave: (settings: UserSettings, appearance: Appearance) => void
+  onAppearanceChange: (look: Appearance) => void
+  onSoundChange: (enabled: boolean) => void
+  onSave: (settings: UserSettings) => void
 }) {
   const [draft, setDraft] = useState(settings)
-  const [look, setLook] = useState(appearance)
+  const previousApi = useRef(settings.customApi)
+  useEffect(() => {
+    const previous = previousApi.current
+    previousApi.current = settings.customApi
+    if (previous !== settings.customApi) {
+      setDraft((value) => value.customApi === previous ? { ...value, customApi: settings.customApi } : value)
+    }
+  }, [settings.customApi])
   const [activeCode, setActiveCode] = useState('customCSS')
   const historyInput = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState('')
@@ -106,7 +151,7 @@ export function SettingsPanel({ settings, appearance, locale, onLocaleChange, on
   }
 
   return (
-    <form id="site-settings" className="settings-body mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-6 sm:py-8" onSubmit={(event) => { event.preventDefault(); onSave(draft, look) }}>
+    <form id="site-settings" className="settings-body mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-6 sm:py-8" onSubmit={(event) => { event.preventDefault(); onSave({ ...draft, customApi: draft.customApi.trim().replace(/\/+$/, '') }) }}>
       <LayerCard className="panel-card space-y-5 p-5">
         <div className="flex items-center gap-3">
           <span className="grid size-8 shrink-0 place-items-center section-icon"><Palette size={17} /></span>
@@ -151,7 +196,14 @@ export function SettingsPanel({ settings, appearance, locale, onLocaleChange, on
         <div className="grid gap-4 sm:grid-cols-2">
           {toggles.map(([key, label]) => (
             <Switch key={key} label={label()} checked={draft[key]}
-              onCheckedChange={(checked) => { setDraft({ ...draft, [key]: checked }) }} />
+              onCheckedChange={(checked) => {
+                if (key === 'enableSound') {
+                  syncSoundWithSettings(checked)
+                  onSoundChange(checked)
+                }
+                if (checked) { playToggleOn() } else { playToggleOff() }
+                setDraft({ ...draft, [key]: checked })
+              }} />
           ))}
         </div>
         <Input type="number" label={m.results_per_source()} min={1} max={100} required
@@ -178,10 +230,7 @@ export function SettingsPanel({ settings, appearance, locale, onLocaleChange, on
       </LayerCard>
       <LayerCard className="panel-card space-y-4 p-5">
         <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><Server size={17} /></span>{m.search_backend()}</h3>
-        <Select label={m.pick_backend()} className="w-full"
-          items={[{ value: '', label: m.default_custom() }, ...apiData.servers.map(({ url, label }) => ({ value: url, label }))]}
-          value={apiData.servers.some(({ url }) => url === draft.customApi) ? draft.customApi : ''}
-          onValueChange={(value) => { if (value !== null) { setDraft({ ...draft, customApi: value }) } }} />
+        <BackendOptions selected={draft.customApi} onSelect={(customApi) => setDraft({ ...draft, customApi })} />
         <Input label={m.custom_api()} type="url" value={draft.customApi}
           onChange={(event) => { setDraft({ ...draft, customApi: event.currentTarget.value }) }} />
       </LayerCard>
@@ -209,6 +258,17 @@ export function SettingsPanel({ settings, appearance, locale, onLocaleChange, on
             value={draft[key]} onChange={(event) => { setDraft({ ...draft, [key]: event.currentTarget.value }) }} />
         ))}
         <Button type="button" variant="outline" onClick={() => { setDraft({ ...draft, ...DEFAULT_API_CONFIG }) }}>{m.reset_defaults()}</Button>
+      </LayerCard>
+      <LayerCard className="panel-card space-y-4 p-5">
+        <h3 className="text-base font-semibold">{m.about_project()}</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {repositoryData.repositories.map((href) => (
+            <Link key={href} variant="plain" href={href} target="_blank" rel="noopener noreferrer"
+              className="rounded-xl border border-border p-3" onClick={playTap}>
+              {new URL(href).pathname.slice(1)} ↗
+            </Link>
+          ))}
+        </div>
       </LayerCard>
     </form>
   )

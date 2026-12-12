@@ -11,6 +11,7 @@ export interface SearchRequest {
 }
 
 export interface SearchSnapshot {
+  generation: number
   request: SearchRequest | null
   status: 'idle' | 'loading' | 'complete' | 'error'
   progress: { current: number; total: number }
@@ -20,14 +21,16 @@ export interface SearchSnapshot {
 
 type SearchStream = (params: URLSearchParams, options: SearchStreamOptions) => Promise<void>
 
-export function createSearchSession(stream: SearchStream, initial?: SearchSnapshot) {
-  let snapshot: SearchSnapshot = initial ?? {
+export function createSearchSession(stream: SearchStream, initial?: Omit<SearchSnapshot, 'generation'>) {
+  let snapshot: SearchSnapshot = initial ? { ...initial, generation: 0 } : {
+    generation: 0,
     request: null,
     status: 'idle',
     progress: { current: 0, total: 0 },
     platforms: new Map(),
     error: '',
   }
+  let startedAt = 0
   let current: AbortController | undefined
   const listeners = new Set<() => void>()
 
@@ -46,10 +49,16 @@ export function createSearchSession(stream: SearchStream, initial?: SearchSnapsh
     const request = { ...input, query: input.query.trim(), api: input.api.trim() }
     if (!request.query) { return }
 
+    const previous = snapshot.request
+    const now = Date.now()
+    if (previous && previous.query === request.query && previous.mode === request.mode && previous.api === request.api
+      && (snapshot.status === 'loading' || (snapshot.status === 'complete' && now - startedAt < 800))) { return }
+    startedAt = now
     invalidate()
     const controller = new AbortController()
     current = controller
     publish({
+      generation: snapshot.generation + 1,
       request,
       status: 'loading',
       progress: { current: 0, total: 0 },

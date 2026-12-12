@@ -85,3 +85,37 @@ describe('React 搜索协议', () => {
     expect(readSearchLocation(updated)).toEqual(draft)
   })
 })
+
+describe('搜索触发与重试', () => {
+  const request = { query: 'Alpha', mode: 'game', api: '' } as const
+
+  it('进行中和完成后短时间内合并同一请求，更换作品立即发新请求', async () => {
+    const stream = vi.fn<typeof searchGameStream>(async (_params, callbacks) => {
+      await Promise.resolve()
+      callbacks.onComplete?.()
+    })
+    const session = createSearchSession(stream)
+    const first = session.start(request)
+    const running = session.getSnapshot()
+    const duplicate = session.start({ ...request, query: ' Alpha ' })
+    expect(session.getSnapshot()).toBe(running)
+    await Promise.all([first, duplicate])
+    await session.start(request)
+    expect(stream).toHaveBeenCalledTimes(1)
+    await session.start({ ...request, query: 'Beta' })
+    expect(session.getSnapshot().generation).toBe(2)
+    expect(stream).toHaveBeenCalledTimes(2)
+  })
+
+  it('允许立即重试失败请求，切换后端时使用新节点', async () => {
+    const stream = vi.fn<typeof searchGameStream>(async (_params, callbacks) => { callbacks.onError?.('[503] offline') })
+    const session = createSearchSession(stream)
+    await session.start(request)
+    await session.start(request)
+    await session.start({ ...request, api: 'https://example.test' })
+    expect(stream).toHaveBeenCalledTimes(3)
+    expect(stream.mock.calls[2]?.[0].get('api')).toBe('https://example.test')
+    session.cancel()
+    expect(session.getSnapshot().error).toBe('')
+  })
+})
