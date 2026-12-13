@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
 import { Dialog } from './ui/dialog'
+import { VndbImage } from './VndbImage'
 
 const arrowClass = 'absolute top-1/2 z-10 -translate-y-1/2 hidden rounded-full bg-white/10 text-white hover:bg-white/25 hover:text-white md:flex'
 
@@ -53,7 +54,7 @@ export function VndbGallery({ images, index, onIndexChange, animations, onClose 
         onClose()
       }}>
         {loaded !== item.url && <Loader className="absolute" aria-label={m.loading()} />}
-        <img key={item.url} src={item.url} alt={item.caption} onLoad={() => setLoaded(item.url)} onError={() => setLoaded(item.url)} className="max-h-[90dvh] max-w-[95vw] rounded-lg object-contain shadow-2xl" />
+        <VndbImage key={item.url} loading="eager" src={item.url} alt={item.caption} onSettled={() => setLoaded(item.url)} className="max-h-[90dvh] max-w-[95vw] rounded-lg object-contain shadow-2xl" />
       </Button>
       <p lang={japaneseTextLang(item.caption)} className="pointer-events-none absolute bottom-4 max-w-[80%] rounded-lg bg-black/60 px-4 py-2 text-center text-sm">{item.caption}</p>
       {images.length > 1 && <>

@@ -21,6 +21,7 @@ import type { ReactNode } from 'react'
 import { workLanguage } from './workLanguage'
 import { RichText } from './RichText'
 import { VndbGallery } from './VndbGallery'
+import { VndbImage } from './VndbImage'
 import { Dialog } from './ui/dialog'
 import './vndb.css'
 
@@ -35,6 +36,8 @@ function hasText(value: TranslateAllResult) {
 
 const pill = 'min-h-8 px-2'
 const aliasChip = 'min-w-0 max-w-full whitespace-normal break-words'
+
+const characterPlaceholder = <Users size={16} className="text-rose-400 dark:text-rose-600" />
 
 function SectionHeading({ icon: Icon, color, children }: { icon: LucideIcon; color: string; children: ReactNode }) {
   return <div className="flex items-center gap-2"><Icon size={16} className={color} />{children}</div>
@@ -147,7 +150,7 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
       <div className="vndb-content mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
         <LayerCard className="panel-card flex flex-col gap-4 p-4 sm:flex-row" data-vndb-section="overview">
           {work.mainImageUrl && <Button variant="ghost" aria-label={m.work_open_cover()} className="sg-image-button block w-full shrink-0 self-start rounded-xl sm:w-40 md:w-48" onClick={() => { setImage(0) }}>
-            <img className="w-full rounded-xl shadow-lg transition-opacity hover:opacity-90" src={work.mainImageUrl} alt={work.mainName} loading="lazy" />
+            <VndbImage className="w-full rounded-xl shadow-lg transition-opacity hover:opacity-90" src={work.mainImageUrl} alt={work.mainName} />
           </Button>}
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -233,9 +236,9 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
             {characters.length > 8 && <Button type="button" variant="ghost" size="sm" aria-expanded={expanded.characters} className="h-auto p-0 text-[10px] text-rose-600 dark:text-rose-400" onClick={() => { toggle('characters') }}>{expanded.characters ? m.work_collapse() : m.all()}</Button>}
           </div>
           <ul className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8" data-vndb-grid="characters">
-            {(expanded.characters ? characters : characters.slice(0, 8)).map(({ id, name, original, image }) => <li className="min-w-0" key={id}>
-              <KumoLink variant="plain" href={`https://vndb.org/${id}`} target="_blank" rel="noopener noreferrer" className="group relative grid aspect-[3/4] place-items-center overflow-hidden rounded-lg bg-rose-50 shadow-sm transition-all hover:scale-105 hover:shadow-md dark:bg-rose-900/30">
-                {image ? <img src={image} alt="" className="absolute inset-0 size-full object-cover" loading="lazy" /> : <Users size={16} className="text-rose-400 dark:text-rose-600" />}
+            {(expanded.characters ? characters : characters.slice(0, 8)).map(({ id, name, original, image }) => <li className="grid min-w-0" key={id}>
+              <KumoLink variant="plain" href={`https://vndb.org/${id}`} target="_blank" rel="noopener noreferrer" title={original || name} className="group relative aspect-[3/4] w-full justify-center overflow-hidden rounded-lg bg-rose-50 shadow-sm transition-all hover:scale-105 hover:shadow-md dark:bg-rose-900/30">
+                {image ? <VndbImage src={image} alt="" className="absolute inset-0 size-full object-cover" fallback={characterPlaceholder} /> : characterPlaceholder}
                 <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 via-black/40 to-transparent p-1.5 pt-4 text-center text-[10px] font-medium text-white group-hover:underline" lang={japaneseTextLang(original || name)}>{original || name}</span>
               </KumoLink>
             </li>)}
@@ -266,7 +269,7 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
             <SectionHeading icon={ImageIcon} color="text-theme-accent"><h4 className="text-sm font-bold">{m.work_screenshots()}</h4><span className="text-xs text-gray-400">({work.screenshots.length})</span></SectionHeading>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-vndb-grid="screenshots">
               {work.screenshots.map((url, index) => <Button variant="ghost" className="sg-image-button group block overflow-hidden rounded-lg bg-gray-100 transition-transform hover:scale-[1.02] dark:bg-slate-700" key={url} aria-label={m.work_open_screenshot({ count: index + 1 })} onClick={() => { setImage(index + (work.mainImageUrl ? 1 : 0)) }}>
-                <img src={url} alt={m.work_screenshot_index({ count: index + 1 })} loading="lazy" className="h-auto w-full transition-transform duration-300 group-hover:scale-105" />
+                <VndbImage src={url} alt={m.work_screenshot_index({ count: index + 1 })} className="h-auto w-full transition-transform duration-300 group-hover:scale-105" />
               </Button>)}
             </div>
           </div>}

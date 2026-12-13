@@ -41,7 +41,7 @@
 }
 .sg-feedback {
   pointer-events: none;
-  bottom: max(70px, calc(env(safe-area-inset-bottom) + 64px));
+  bottom: calc(max(70px, env(safe-area-inset-bottom) + 64px) + var(--sg-stats-row, 0px));
   width: max-content;
   max-width: calc(100% - 32px);
 }

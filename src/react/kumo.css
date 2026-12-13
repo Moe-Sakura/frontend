@@ -151,13 +151,21 @@ kbd {
   font: 12px/18px ui-monospace, monospace;
   color: var(--sg-subtle);
 }
+/* 平板两侧只留了 72px，图标放到数字上方，避免挡住搜索结果。 */
+@media (min-width: 768px) and (max-width: 1299px) {
+  .stats-card { left: 6px; width: 60px; padding: 8px 0; font-size: 11px; }
+  .stats-card > div { flex-direction: column; gap: 2px; }
+}
 @media (max-width: 1230px) {
-  .stats-card { display: none; }
   .app-main { width: min(1024px, 100% - 144px); }
 }
 @media (max-width: 767px) {
-  html { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .app-main { width: calc(100% - 24px); padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  html {
+    --sg-bar-bottom: max(10px, env(safe-area-inset-bottom));
+    --sg-bar-height: calc(52px + var(--sg-bar-bottom) + var(--sg-stats-row, 0px));
+    scroll-padding-bottom: calc(var(--sg-bar-height) + 10px);
+  }
+  .app-main { width: calc(100% - 24px); padding-bottom: calc(var(--sg-bar-height) + 34px); }
   /* 少量结果也要能滚到顶栏下方，避免顶部按钮压住友链。 */
   .results-region { min-height: calc(100svh - 180px - env(safe-area-inset-bottom)); }
   .search-region { width: calc(100% - 24px); padding-bottom: 44px; }
@@ -176,7 +184,7 @@ kbd {
   .search-command-bar {
     flex-direction: row;
     align-items: center;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: var(--sg-bar-bottom);
     right: 12px;
   }
   .search-command-bar .fab-button { width: 42px; height: 42px; }
@@ -194,14 +202,14 @@ kbd {
     content: "";
     position: fixed;
     inset: auto 0 0;
-    height: max(62px, 52px + env(safe-area-inset-bottom));
+    height: var(--sg-bar-height);
     background: var(--color-kumo-base);
     border-top: 1px solid var(--color-kumo-line);
     z-index: calc(var(--z-floating) - 1);
     pointer-events: none;
   }
   .app-header .stats-card {
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: var(--sg-bar-bottom);
     left: 14px;
     display: flex;
     align-items: start;
@@ -215,11 +223,29 @@ kbd {
   }
   .stats-card svg { width: 14px; height: 14px; }
   .stats-card hr { display: none; }
-  .searchgal-provider:has(#results) .stats-card { display: none; }
   .searchgal-provider:has(#results) .search-command-bar { width: calc(100% - 24px); justify-content: space-evenly; }
   .home-information { gap: 16px; }
   .home-information h2 { font-size: 18px; }
   .usage-notice { overflow-wrap: anywhere; }
+}
+/* 结果页最多有六个 42px 按钮。足够宽时给左侧统计留位，窄屏则在按钮上方另起一行。 */
+@media (min-width: 390px) and (max-width: 767px) {
+  .searchgal-provider:has(.stats-card):has(#results) .search-command-bar {
+    width: calc(100% - 114px);
+    gap: 4px;
+  }
+}
+@media (width < 390px) {
+  html:has(.stats-card):has(#results) { --sg-stats-row: 24px; }
+  .searchgal-provider:has(#results) .stats-card {
+    inset-inline: 0;
+    bottom: calc(var(--sg-bar-bottom) + 48px);
+    height: var(--sg-stats-row);
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
 }
 @media (max-width: 359px) {
   .top-toolbar { gap: 5px; }
