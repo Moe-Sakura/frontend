@@ -162,6 +162,14 @@ frontend/
 - 表情包支持
 - 嵌套回复
 
+### 友链图标
+
+将图标原文件放在 `public/friend-icons/original/`，文件名使用小写字母、数字和连字符，每个文件名主干对应一套图标。在 `src/data/friends.json` 的 `logo` 中填写站内路径，例如 `/friend-icons/original/vndb.ico`。不同友链可以共用同一张图。新增 SVG 时只保留不含脚本和外部引用的静态文件。
+
+更新图标时，在安装了 libvips 的环境执行 `node scripts/generate-friend-icons.mjs`，将原图、生成的图片和 `src/data/friend-avif.json` 清单一并提交。需要支持 WebP、AVIF 和 ICO 解码（本次使用带 ImageMagick 的 libvips 8.18.5）。日常构建无需安装图像工具或访问图源。
+
+SVG 直接使用本地原图，不生成位图副本。位图生成时逐张比较文件大小，移除大于 WebP 的 AVIF。清单内的图标依次尝试 AVIF、WebP 和原图，其余位图直接从 WebP 开始。两种压缩图的质量均为 70，最长边 160 像素，小图不放大。原图为 WebP 或 AVIF 时另生成兼容 PNG。全部失败后使用站内占位图。
+
 ## 🔧 配置
 
 ### API 端点配置

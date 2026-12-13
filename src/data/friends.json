@@ -4,109 +4,109 @@
       "name": "Jurangren",
       "desc": "本站后端大手子！",
       "url": "https://github.com/Jurangren",
-      "logo": "https://avatars.githubusercontent.com/u/111159360"
+      "logo": "/friend-icons/original/jurangren.jpg"
     },
     {
       "name": "Asuna",
       "desc": "LINK START!",
       "url": "https://saop.cc/",
-      "logo": "https://saop.cc/avatar.webp"
+      "logo": "/friend-icons/original/asuna.webp"
     },
     {
       "name": "VNDB",
       "desc": "Visual Novel Database",
       "url": "https://vndb.org/",
-      "logo": "https://vndb.org/favicon.ico"
+      "logo": "/friend-icons/original/vndb.ico"
     },
     {
       "name": "illlights API Wiki",
       "desc": "Wiki for api.illlights.com",
       "url": "https://api.illlights.com/",
-      "logo": "https://www.illlights.com/i.png"
+      "logo": "/friend-icons/original/illlights.png"
     },
     {
       "name": "梓澪",
       "desc": "梓澪の妙妙屋",
       "url": "https://zi0.cc/",
-      "logo": "https://img.mjj.today/2023/01/23/2b6331a29bf32d2af96a2537e10a5ee8.webp"
+      "logo": "/friend-icons/original/zi0.webp"
     },
     {
       "name": "VNS",
       "desc": "Visual Novel",
       "url": "https://gal.saop.cc",
-      "logo": "https://gal.saop.cc/img/logo.svg"
+      "logo": "/friend-icons/original/vns.svg"
     },
     {
       "name": "KisuGal",
       "desc": "galgame资源分享站",
       "url": "https://kisugal.icu",
-      "logo": "https://kisugal.icu/wp-content/uploads/2025/11/logo-1.jpg"
+      "logo": "/friend-icons/original/kisugal.webp"
     },
     {
       "name": "玖黎ACG",
       "desc": "一个免费分享Gal,Cos,Asmr的网站(∠・ω< )⌒★",
       "url": "https://jiuliacg.com",
-      "logo": "https://img.alicdn.com/imgextra/i4/2201716776317/O1CN01kwy3QY1wXF2tUVkUx_!!2201716776317.webp"
+      "logo": "/friend-icons/original/jiuliacg.webp"
     },
     {
       "name": "御爱同萌",
       "desc": "禦愛同萌！一個以非營利為目的的交流社區",
       "url": "https://www.ai2.moe/",
-      "logo": "https://www.ai2.moe/uploads/monthly_2023_06/logo.png"
+      "logo": "/friend-icons/original/ai2.webp"
     },
     {
       "name": "TouchGal",
       "desc": "TouchGal 是一个一站式 Galgame 文化社区。提供Galgame 论坛、Galgame 下载等服务。承诺永久免费, 高质量。为Galgame 爱好者提供一片净土！",
       "url": "https://www.touchgal.ink/",
-      "logo": "https://www.touchgal.ink/favicon.webp"
+      "logo": "/friend-icons/original/touchgal.png"
     },
     {
       "name": "鲲 Galgame 论坛",
       "desc": "世界上最萌的 Galgame 论坛! 现阶段世界上最先进的 Galgame 资源发布网站! 永远不会有广告! 永远免费! Galgame 下载, Galgame 资源网站",
       "url": "https://www.kungal.com/",
-      "logo": "https://www.kungal.com/favicon.webp"
+      "logo": "/friend-icons/original/kungal.webp"
     },
     {
       "name": "鲲 Galgame 补丁",
       "desc": "开源, 免费, 零门槛, 纯手写, 最先进的 Galgame 补丁资源下载站, 提供 Windows, 安卓, KRKR, Tyranor 等各类平台的 Galgame 补丁资源下载。永远免费！",
       "url": "https://www.moyu.moe/",
-      "logo": "https://www.moyu.moe/favicon.webp"
+      "logo": "/friend-icons/original/kungal.webp"
     },
     {
       "name": "书音的图书馆",
       "desc": "书音的图书馆 - 免费、开源、零门槛的 视觉小说 / Galgame 档案库",
       "url": "https://shionlib.com/zh",
-      "logo": "https://shionlib.com/favicon.ico"
+      "logo": "/friend-icons/original/shionlib.ico"
     },
     {
       "name": "鸟白岛演绎厅",
       "desc": "鸟白岛演绎厅提供最全的专辑音乐收录，在这里你可以看到ACGN相关的专辑信息及其文件下载，另有交流社区可以沟通和申请收录等，快来看看吧。",
       "url": "https://www.summerpockets.com/",
-      "logo": "https://res.summerpockets.com/favicon.ico"
+      "logo": "/friend-icons/original/summerpockets.ico"
     },
     {
       "name": "秒速5厘米--导航",
       "desc": "二次元导航，资源收集，动漫资源，游戏资源，网盘资源，github",
       "url": "https://dh.soliar.top/",
-      "logo": "https://dh.soliar.top/assets/images/favicon.png"
+      "logo": "/friend-icons/original/soliar.png"
     },
     {
       "name": "蛋窝资源库-免费acg",
       "desc": "本站拥有Galgame在线玩等功能,永久免费，不限速，自建储存，纯原创",
       "url": "https://danwo.top/",
-      "logo": "https://danwo.top/favicon.ico"
+      "logo": "/friend-icons/original/danwo.webp"
     },
     {
       "name": "很太导航",
       "desc": "精选海内外ACG动漫、游戏、漫画网址导航！聚合动画、漫画、Gal游戏、图片、社区、磁力BT、工具等绅士必备资源中心，探索专属次元异世界。",
       "url": "https://www.hentaidh.net/",
-      "logo": "https://www.hentaidh.net/android-chrome-192x192.png"
+      "logo": "/friend-icons/original/hentaidh.png"
     },
     {
       "name": "SakuGAL",
       "desc": "免费分享 Galgame 资源，免登录自建直链下载",
       "url": "https://sakugal.com/",
-      "logo": "https://sakugal.com/favicon.ico"
+      "logo": "/friend-icons/original/sakugal.ico"
     }
   ]
 }

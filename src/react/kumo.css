@@ -141,7 +141,7 @@ html body, html.dark body { color: var(--text-color-kumo-default); font-size: 14
 .tips-list li { gap: 11px; line-height: 1.65; }
 .tips-list strong, .tips-list a, .usage-notice a { color: var(--sg-accent); }
 .usage-notice a:hover { text-decoration: underline; }
-.friend-card { color: inherit; }
+.friend-card { color: inherit; gap: 12px; }
 .friend-card:hover, .nav-item:hover { background: var(--color-kumo-tint); }
 kbd {
   background: var(--color-kumo-base);
