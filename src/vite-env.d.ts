@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   
   // API 配置
   readonly VITE_API_BASE_URL: string
+  readonly VITE_METING_API?: string
   readonly VITE_API_TIMEOUT: string
   readonly VITE_TRANSLATE_API_URL: string
   readonly VITE_VNDB_API_URL: string

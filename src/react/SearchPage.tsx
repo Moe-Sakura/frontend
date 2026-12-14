@@ -29,6 +29,7 @@ import { applyAppearance, readAppearance, saveAppearance } from './appearance'
 import { getPreferences } from './preferences'
 import { getPlatformIconComponent, Results } from './Results'
 import { GithubIcon } from './GithubIcon'
+import { MusicPlayer, type MusicHandle } from './MusicPlayer'
 import { StatsCorner } from './StatsCorner'
 import { SHORTCUT_GROUPS } from '@/config/shortcuts'
 import { usePurchases } from './usePurchases'
@@ -121,6 +122,7 @@ export function SearchPage() {
   const scrollTarget = useRef<SearchRequest | null>(null)
   const lastSaved = useRef<SearchRequest | null>(null)
   const lastTypingSound = useRef(0)
+  const music = useRef<MusicHandle>(null)
   const searchRequest = useRef<SearchRequest | null>(null)
   const [session] = useState(() => createSearchSession(searchGameStream, restore ? {
     request: { query: saved.searchQuery, mode: saved.searchMode, api: saved.customApi },
@@ -218,7 +220,7 @@ export function SearchPage() {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) { return }
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, .sg-music'))) { return }
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat || event.defaultPrevented) { return }
       const key = event.key.toLowerCase()
       if (panel) {
@@ -338,14 +340,18 @@ export function SearchPage() {
     setManualShare('')
     setAnnouncement('')
     scrollTarget.current = started.request
+    music.current?.cancel()
     if (request.mode === 'game') {
-      void lookupWork(query).then((value) => {
+      const details = lookupWork(query).catch(() => null)
+      music.current?.match(query, details)
+      void details.then((value) => {
         if (searchRequest.current === request) { setWork(value) }
-      }).catch(() => {})
+      })
     }
   }
 
   function cancelSearch() {
+    music.current?.cancel()
     searchRequest.current = null
     scrollTarget.current = null
     session.cancel()
@@ -387,6 +393,10 @@ export function SearchPage() {
       setManualShare(url.href)
     }
   }
+
+  const searchFailure = state.error && <SearchFailure error={state.error} dismiss={session.cancel} retry={() => {
+    startSearch({ ...(state.request ?? draft), api: draft.api })
+  }} />
 
   return (
     <div dir={getTextDirection(locale)} className="searchgal-provider min-h-screen relative" data-wallpaper={Boolean(background)} data-animations={animations ? 'on' : 'off'}
@@ -462,9 +472,21 @@ export function SearchPage() {
               }))} />
             </motion.fieldset>
           </div>
-          {state.error && <SearchFailure error={state.error} dismiss={session.cancel} retry={() => {
-            startSearch({ ...(state.request ?? draft), api: draft.api })
-          }} />}
+          <MusicPlayer ref={music} panelOpen={Boolean(panel) || navigationOpen} />
+          {state.error && work && !state.platforms.size ? <section className="work-fallback">
+            <button type="button" onClick={() => { setWorkPanel('vndb') }} aria-label={m.open_work_details()}>
+              <span className="section-icon"><Info size={17} /></span>
+              <span className="min-w-0 flex-1">
+                <strong className="block truncate">{work.mainName || work.originalTitle}</strong>
+                <small className="block truncate">{['VNDB', work.developers?.[0]?.name, work.released].filter(Boolean).join(' · ')}</small>
+              </span>
+              <span className="text-xs">{m.open_work_details()}</span>
+            </button>
+            <details>
+              <summary>{m.search_unavailable()}</summary>
+              {searchFailure}
+            </details>
+          </section> : searchFailure}
         </div>
         <UsageNotice animations={animations} />
         <Results key={state.generation} platforms={state.platforms} complete={state.status === 'complete'} animations={animations} {...settings} />
