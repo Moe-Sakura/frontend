@@ -1,11 +1,2 @@
-/patch /index.html 200
-/community /index.html 200
-/community/comments /index.html 200
-/community/chat /index.html 200
-/game/:id/purchase /index.html 200
-/game/:id /index.html 200
-/music /index.html 200
-/history /index.html 200
-/settings /index.html 200
-/about /index.html 200
-/* /404 404
+# Cloudflare Pages 由根目录的 index.html 自动承接前端路由。
+# 不要将应用路径显式重写到 /index.html，否则会 308 跳回首页。
