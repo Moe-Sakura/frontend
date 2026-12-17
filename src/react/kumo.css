@@ -2,11 +2,28 @@
   --sg-accent: var(--text-color-kumo-link);
   --sg-subtle: color-mix(in srgb, var(--text-color-kumo-default) 75%, var(--color-kumo-base));
   --sg-line: color-mix(in srgb, rgb(var(--brand-primary)) 14%, var(--color-kumo-line));
-  --sg-surface: color-mix(in srgb, var(--color-kumo-base) 94%, transparent);
+  /* 沿用 Vue 版的半透明底色，避免主题色解析失败时整层背景消失。 */
+  --sg-surface: rgba(255, 255, 255, .8);
+  --sg-button-bg: rgba(255, 255, 255, .75);
+  --sg-bar-bg: var(--sg-surface);
+  --sg-search-bg: linear-gradient(135deg, rgba(255, 255, 255, .85), rgba(255, 248, 252, .8));
+  --sg-search-hover: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(255, 250, 253, .85));
+  --sg-search-focus: rgba(255, 255, 255, .92);
+  --sg-search-loading: linear-gradient(135deg, rgba(255, 255, 255, .95), rgba(255, 245, 250, .92));
   --sg-shadow: 0 0 0 1px var(--sg-line), 0 4px 14px #24132612;
   --sg-action: var(--color-kumo-brand);
   --sg-active: var(--color-kumo-brand-hover);
   scrollbar-color: var(--color-kumo-fill) transparent;
+}
+
+:root[data-mode='dark'] {
+  --sg-surface: rgba(30, 41, 59, .8);
+  --sg-button-bg: rgba(30, 41, 59, .75);
+  --sg-bar-bg: rgba(15, 23, 42, .85);
+  --sg-search-bg: linear-gradient(135deg, rgba(30, 41, 59, .85), rgba(45, 55, 75, .8));
+  --sg-search-hover: linear-gradient(135deg, rgba(35, 46, 64, .9), rgba(50, 60, 80, .85));
+  --sg-search-focus: rgba(40, 51, 69, .88);
+  --sg-search-loading: linear-gradient(135deg, rgba(30, 41, 59, .9), rgba(51, 65, 85, .85));
 }
 
 /* 沿用生产色板。自定义浅色与深灰混合，保留白色按钮文字的对比度。 */
@@ -62,18 +79,19 @@ html body, html.dark body { color: var(--text-color-kumo-default); font-size: 14
 .top-toolbar .toolbar-button, .search-command-bar .fab-button, .status-link, .stats-card {
   pointer-events: auto;
   color: var(--sg-accent);
-  background: var(--sg-surface);
   box-shadow: var(--sg-shadow);
   border-radius: var(--radius-lg);
   transition: background .15s, box-shadow .15s;
 }
+.top-toolbar .toolbar-button, .search-command-bar .fab-button { background: var(--sg-button-bg); }
+.status-link, .stats-card { background: var(--sg-surface); }
 .top-toolbar .toolbar-button { width: 44px; height: 44px; }
 .search-command-bar .fab-button { width: 48px; height: 48px; border-radius: var(--radius-xl); }
 .toolbar-button svg, .fab-button svg { width: 19px; height: 19px; }
 .search-command-bar .comments-btn { background: var(--sg-action); color: white; }
 .search-command-bar .history-btn { color: var(--text-color-kumo-warning); }
 .search-command-bar .vndb-btn { color: var(--text-color-kumo-info); }
-.top-toolbar .toolbar-button:hover, .search-command-bar .fab-button:hover { background: var(--color-kumo-tint); color: var(--sg-accent); }
+.top-toolbar .toolbar-button:hover, .search-command-bar .fab-button:hover { box-shadow: var(--sg-shadow), 0 0 0 1px var(--sg-accent); }
 .top-toolbar :focus-visible, .search-command-bar :focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 2px; }
 .service-status .status-link { padding: 9px 12px; color: var(--sg-subtle); }
 .status-link.text-green-600 svg { color: var(--text-color-kumo-success); }
@@ -111,20 +129,34 @@ html body, html.dark body { color: var(--text-color-kumo-default); font-size: 14
   padding-inline: 18px 14px;
   gap: 12px;
   border-radius: var(--radius-xl);
-  background: var(--sg-surface);
+  background: var(--sg-search-bg);
   box-shadow: var(--sg-shadow);
   color: var(--sg-accent);
 }
-.search-controls .search-box:focus-within { outline: 2px solid var(--sg-accent); outline-offset: 2px; }
+.search-controls .search-box:hover { background: var(--sg-search-hover); }
+.search-controls .search-box:focus-within {
+  background: var(--sg-search-focus);
+  outline: 2px solid var(--sg-accent);
+  outline-offset: 2px;
+}
+.search-controls .search-box[data-loading] {
+  /* Kumo 的禁用态会把输入组整体淡化一半，保留渐变自身的透明度即可。 */
+  opacity: 1;
+  background:
+    linear-gradient(to right, rgba(var(--brand-primary), .17) var(--sg-search-progress), transparent var(--sg-search-progress)),
+    var(--sg-search-loading);
+}
 .search-box .search-icon svg { color: var(--sg-accent); }
 .search-box .search-input { font-size: 18px; min-width: 0; color: var(--text-color-kumo-default); }
+.search-box .search-input::placeholder { color: var(--sg-subtle); opacity: 1; }
 .search-input::-webkit-search-cancel-button { display: none; }
 .search-box .search-submit { padding-inline: 12px; height: 32px; border-radius: var(--radius-lg); }
 .search-submit .enter-label { font: 13px ui-monospace, monospace; }
 .loading-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 14px; border-radius: var(--radius-lg); background: var(--sg-surface); }
 .search-content fieldset { margin-top: 20px; max-width: 100%; }
-.search-tabs { max-width: 100%; }
-.search-tabs .mode-list { height: 52px; align-items: center; background: var(--sg-surface); border-radius: var(--radius-xl); box-shadow: var(--sg-shadow); padding: 5px; }
+/* Kumo 在列表后还有一层底板，只保留列表的半透明背景。 */
+.search-tabs { max-width: 100%; --color-kumo-recessed: transparent; }
+.search-tabs .mode-list { height: 52px; align-items: center; background: var(--sg-button-bg); border-radius: var(--radius-xl); box-shadow: var(--sg-shadow); padding: 5px; }
 .search-tabs .mode-indicator { border-radius: var(--radius-lg); background: linear-gradient(115deg, var(--sg-action), var(--sg-active)); }
 .search-tabs .search-tab { justify-content: center; margin-block: 0; min-width: 112px; height: 40px; font-size: 14px; font-weight: 600; color: var(--sg-subtle); }
 .search-tabs .search-tab[aria-selected=true] { color: white; }
@@ -193,7 +225,7 @@ kbd {
     position: fixed;
     inset: 0 0 auto;
     height: max(70px, 54px + env(safe-area-inset-top));
-    background: var(--color-kumo-base);
+    background: var(--sg-bar-bg);
     border-bottom: 1px solid var(--color-kumo-line);
     z-index: calc(var(--z-floating) - 1);
     pointer-events: none;
@@ -203,7 +235,7 @@ kbd {
     position: fixed;
     inset: auto 0 0;
     height: var(--sg-bar-height);
-    background: var(--color-kumo-base);
+    background: var(--sg-bar-bg);
     border-top: 1px solid var(--color-kumo-line);
     z-index: calc(var(--z-floating) - 1);
     pointer-events: none;

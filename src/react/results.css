@@ -1,7 +1,15 @@
 #results { margin-top: 24px; }
 .results-region, .result-card { scroll-margin-top: max(84px, 66px + env(safe-area-inset-top)); }
 .results-list { contain: layout style; }
-.result-item { background: var(--color-kumo-tint); padding: 12px; border-radius: var(--radius-md); }
+.result-item {
+  --sg-item-rgb: 255, 255, 255;
+  background: rgba(var(--sg-item-rgb), .6);
+  padding: 12px;
+  border-radius: var(--radius-md);
+}
+:root[data-mode='dark'] .result-item { --sg-item-rgb: 51, 65, 85; }
+.result-item:hover { background: rgba(var(--sg-item-rgb), .8); }
+.result-item .text-muted-foreground { color: var(--sg-subtle); }
 .compact .result-item { padding-block: 6px; }
 .result-item :is(a, .text-theme-primary) { color: var(--sg-accent); }
 .result-item a { overflow-wrap: anywhere; }

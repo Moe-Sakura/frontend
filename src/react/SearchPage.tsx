@@ -16,7 +16,7 @@ import { AnimatePresence } from 'motion/react'
 import * as motion from 'motion/react-m'
 import { enter, ripple, Wallpaper } from './pageMotion'
 import { useLocation, useNavigate } from 'react-router'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type CSSProperties, lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { searchGameStream } from '@/api/search'
 import { lookupWork, rememberWorkPanel, wasWorkOpen } from './workSession'
 import { shouldFallBackFromApi } from '@/utils/apiHealth'
@@ -434,7 +434,7 @@ export function SearchPage() {
             }}>
               <div className="search-controls">
                 <InputGroup size="lg" className="search-box" disabled={loading} data-loading={loading || undefined}
-                  style={loading ? { backgroundImage: `linear-gradient(to right, rgba(var(--brand-primary), .17) ${progress}%, transparent ${progress}%)` } : undefined}>
+                  style={loading ? { '--sg-search-progress': `${progress}%` } as CSSProperties : undefined}>
                   <InputGroup.Addon className="search-icon">{loading ? <Loader size="sm" aria-label={m.loading()} /> : <Search size={21} />}</InputGroup.Addon>
                   <InputGroup.Input type="search" ref={inputRef} className="search-input" required
                     aria-label={m.search_label()} value={draft.query}
