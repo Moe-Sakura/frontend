@@ -14,36 +14,68 @@ export function wallpaperUrls(source: string, name: string, dark: boolean, verti
   return [...new Set([tailored.href, named.href, base.href])]
 }
 
+type Wallpaper = { image: HTMLImageElement; filename?: string }
+
+// 随机接口即使 URL 一样也可能返回不同图片。显示与下载必须使用同一份响应。
+export async function loadWallpaper(url: string, signal: AbortSignal): Promise<Wallpaper | null> {
+  const image = new Image()
+  image.alt = ''
+  image.fetchPriority = 'low'
+  image.decoding = 'async'
+  let objectUrl: string | undefined
+  try {
+    // 自定义图源可能不允许跨域读取，这时只展示原图，供长按或右键保存。
+    const response = await fetch(url, { signal, credentials: 'omit', priority: 'low' }).catch(() => null)
+    if (signal.aborted || (response && !response.ok)) { return null }
+    let filename: string | undefined
+    if (response) {
+      const blob = await response.blob()
+      if (signal.aborted || !blob.size) { return null }
+      objectUrl = URL.createObjectURL(blob)
+      filename = imageFilename(response.url || url, blob.type)
+    }
+    image.src = objectUrl ?? url
+    await image.decode()
+    signal.throwIfAborted()
+    return { image, filename }
+  } catch {
+    if (objectUrl) { URL.revokeObjectURL(objectUrl) }
+    return null
+  }
+}
+
 export function useWallpaper(source: string, query: string, vertical: boolean) {
-  const [background, setBackground] = useState('')
+  const [background, setBackground] = useState<Wallpaper | null>(null)
   const latest = useRef({ query, vertical })
   useEffect(() => { latest.current = { query, vertical } }, [query, vertical])
   useEffect(() => {
-    let image: HTMLImageElement | null = null
-    function detach() {
-      if (image) { image.onload = null; image.onerror = null }
+    if (background?.filename) {
+      const url = background.image.src
+      return () => URL.revokeObjectURL(url)
     }
-    function refresh() {
-      detach()
+  }, [background])
+  useEffect(() => {
+    let request: AbortController | undefined
+    async function refresh() {
+      request?.abort()
+      request = new AbortController()
+      const { signal } = request
       let urls: string[]
       try {
         urls = wallpaperUrls(source, latest.current.query, document.documentElement.classList.contains('dark'), latest.current.vertical)
       } catch { return }
-      const next = () => {
-        const url = urls.shift()
-        if (!url) { return }
-        image = new Image()
-        image.fetchPriority = 'low'
-        image.decoding = 'async'
-        image.onload = () => setBackground(url)
-        image.onerror = next
-        image.src = url
+      for (const url of urls) {
+        const next = await loadWallpaper(url, signal)
+        if (signal.aborted) {
+          if (next?.filename) { URL.revokeObjectURL(next.image.src) }
+          return
+        }
+        if (next) { setBackground(next); return }
       }
-      next()
     }
-    refresh()
+    void refresh()
     const timer = window.setInterval(refresh, 30000)
-    return () => { window.clearInterval(timer); detach() }
+    return () => { window.clearInterval(timer); request?.abort() }
   }, [source])
   return background
 }

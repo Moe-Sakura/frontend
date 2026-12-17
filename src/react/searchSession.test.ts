@@ -6,6 +6,30 @@ import { createSearchSession } from './searchSession'
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('React 搜索协议', () => {
+  it.each([['game', '/gal'], ['patch', '/patch']])('未指定节点时 %s 使用环境默认后端', async (mode, endpoint) => {
+    const request = vi.fn(async () => new Response('{"done":true}\n'))
+    vi.stubGlobal('fetch', request)
+    await searchGameStream(new URLSearchParams({ game: '测试', mode }), {})
+    const base = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_DEFAULT_API_URL || 'https://cf.api.searchgal.top'
+    expect(request).toHaveBeenCalledWith(base.replace(/\/+$/, '') + endpoint, expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('站点范围变化允许立即重搜，只在部分选择时发送站点字段', async () => {
+    const bodies: string[][] = []
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      bodies.push((init.body as FormData).getAll('platforms').map(String))
+      return new Response('{"done":true}\n')
+    })
+    const session = createSearchSession(searchGameStream)
+    const input = { query: '测试', mode: 'game' as const, api: '' }
+    await session.start(input)
+    await session.start({ ...input, sites: ['甲', '乙'] })
+    await session.start({ ...input, sites: ['甲', '乙'] })
+    await session.start({ ...input, sites: [] })
+    await session.start({ ...input, sites: ['乙'] })
+    expect(bodies).toEqual([[], ['甲', '乙'], ['乙']])
+  })
+
   it('在 done 前渲染拆成多个字节段的玖黎结果，保留 /patch 表单协议', async () => {
     const encoder = new TextEncoder()
     const { readable, writable } = new TransformStream<Uint8Array>()
@@ -44,6 +68,31 @@ describe('React 搜索协议', () => {
     await writer.close()
     await running
     expect(session.getSnapshot().status).toBe('complete')
+    unsubscribe()
+  })
+
+  it('离开搜索页后继续接收进度和结果，重新订阅不重发请求', async () => {
+    let finish = () => {}
+    const stream = vi.fn<typeof searchGameStream>(() => new Promise<void>(resolve => { finish = () => resolve() }))
+    const session = createSearchSession(stream)
+    const leave = session.subscribe(vi.fn())
+    const running = session.start({ query: '测试', mode: 'game', api: '' })
+    const callbacks = stream.mock.calls[0]?.[1]
+    if (!callbacks) { throw new Error('搜索未启动') }
+    leave()
+    callbacks.onProgress?.(1, 2)
+    callbacks.onPlatformResult?.({ name: '测试平台', color: 'white', error: '', items: [] })
+    expect(session.getState().progress.current).toBe(1)
+    const onReturn = vi.fn()
+    const unsubscribe = session.subscribe(onReturn)
+    callbacks.onComplete?.()
+    finish()
+    await running
+    expect(callbacks.signal?.aborted).toBe(false)
+    expect(stream).toHaveBeenCalledTimes(1)
+    expect(onReturn).toHaveBeenCalled()
+    expect(session.getState().platforms.has('测试平台')).toBe(true)
+    expect(session.getState().status).toBe('complete')
     unsubscribe()
   })
 

@@ -1,7 +1,7 @@
 import { Toolbar } from '@cloudflare/kumo/components/toolbar'
 import { m } from '@/paraglide/messages.js'
 import { playSwipe } from '@/composables/useSound'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUpIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 
 export function ScrollTop({ animations }: { animations: boolean }) {
@@ -27,6 +27,6 @@ export function ScrollTop({ animations }: { animations: boolean }) {
     playSwipe()
     window.scrollTo({ top: 0, behavior: animations ? 'smooth' : 'auto' })
   }}>
-    <ArrowUp size={16} /><span className="text-[10px] leading-none tabular-nums">{percent}%</span>
+    <ArrowUpIcon size={16} /><span className="text-[10px] leading-none tabular-nums">{percent}%</span>
   </Toolbar.Button>
 }

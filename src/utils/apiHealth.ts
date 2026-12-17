@@ -13,7 +13,7 @@
  * 把这类故障一并归为不可用。
  */
 
-import apiData from '@/data/api.json'
+import { API_CONFIG } from '@/config/env'
 
 /**
  * 正常节点实测 0.5~3s（含 TLS 与 302 跳转）；源站挂掉时 CDN 要 ~20s 才吐出 5xx。
@@ -27,9 +27,11 @@ async function pingOnce(url: string, timeoutMs: number): Promise<boolean> {
   const timer = setTimeout(() => { controller.abort() }, timeoutMs)
 
   try {
-    await fetch(url, {
-      method: 'GET',
-      mode: 'no-cors',
+    // 本地 Worker 的根路径会跳到线上首页。直接探测搜索预检，避免误测线上地址。
+    const local = ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname)
+    await fetch(local ? `${url}/gal` : url, {
+      method: local ? 'OPTIONS' : 'GET',
+      mode: local ? 'cors' : 'no-cors',
       cache: 'no-store',
       signal: controller.signal,
     })
@@ -53,8 +55,8 @@ export async function isApiReachable(
   return pingOnce(url, timeoutMs)
 }
 
-/** 回落目标 = 列表里的第一个节点，也是清空 customApi 后实际会用的那个 */
-const FALLBACK_URL = apiData.servers[0]?.url ?? ''
+// 与清空自定义地址后搜索使用的节点保持一致。
+const FALLBACK_URL = API_CONFIG.defaultApiUrl
 
 /**
  * 判断是否该把用户选的分流降级回默认节点。

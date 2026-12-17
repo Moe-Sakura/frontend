@@ -9,10 +9,12 @@ function decodeLegacyParam(value: string | null): string {
   }
 }
 
-export function readSearchLocation(params: URLSearchParams): SearchRequest {
+export const searchPaths = { game: '/', patch: '/patch' } as const
+
+export function readSearchLocation(params: URLSearchParams, path = '/'): SearchRequest {
   return {
     query: decodeLegacyParam(params.get('s')),
-    mode: params.get('mode') === 'patch' ? 'patch' : 'game',
+    mode: params.get('mode') === 'patch' || path === searchPaths.patch ? 'patch' : 'game',
     api: decodeLegacyParam(params.get('api')),
   }
 }
@@ -41,9 +43,15 @@ export function writeSearchLocation(
   return next
 }
 
-export type SitePanel = 'settings' | 'history' | 'comments' | 'chat' | 'keyboard'
+export type DiscussionTab = 'chat' | 'comments'
+export type SitePanel = 'settings' | 'history' | DiscussionTab | 'keyboard'
 
-export function readSitePanel(params: URLSearchParams): SitePanel | null {
+export function isCommentLink(hash: string) {
+  return /^#atk-comment-\d+$/.test(hash)
+}
+
+export function readSitePanel(params: URLSearchParams, hash = ''): SitePanel | null {
+  if (isCommentLink(hash)) { return 'comments' }
   const panel = params.get('panel')
   switch (panel) {
     case 'settings':
@@ -61,4 +69,9 @@ export function writeSitePanel(params: URLSearchParams, panel: SitePanel | null)
   const result = new URLSearchParams(params)
   if (panel) { result.set('panel', panel) } else { result.delete('panel') }
   return result
+}
+
+// 离开留言时移除 Artalk 锚点，其他链接的查询参数和锚点照常保留。
+export function sitePanelTarget(params: URLSearchParams, hash: string, panel: SitePanel | null) {
+  return { search: writeSitePanel(params, panel).toString(), hash: isCommentLink(hash) && panel !== 'comments' ? '' : hash }
 }

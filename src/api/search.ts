@@ -1,4 +1,5 @@
 import { m } from '@/paraglide/messages.js'
+import { API_CONFIG } from '@/config/env'
 /**
  * 搜索 API
  * 处理 Galgame 聚合搜索功能
@@ -83,7 +84,7 @@ export type {
  * - POST /patch - 搜索补丁资源
  *
  * 请求格式: multipart/form-data
- * 表单字段: game (string)
+ * 表单字段: game (string)，可选 platforms（每个站点重复传一个同名字段）
  *
  * 响应格式: text/event-stream (SSE)
  * - {"total": 33} - 总平台数
@@ -117,7 +118,7 @@ export async function searchGameStream(
   callbacks.signal?.addEventListener('abort', externalAbortHandler, { once: true })
 
   try {
-    const apiUrl = searchParams.get('api') || 'https://cf.api.searchgal.top'
+    const apiUrl = searchParams.get('api') || API_CONFIG.defaultApiUrl
     const gameName = searchParams.get('game')
     const searchMode = searchParams.get('mode') || 'game'
 
@@ -127,6 +128,7 @@ export async function searchGameStream(
 
     const formData = new FormData()
     formData.append('game', gameName)
+    for (const site of searchParams.getAll('platforms')) { formData.append('platforms', site) }
 
     const endpoint = searchMode === 'patch' ? '/patch' : '/gal'
 

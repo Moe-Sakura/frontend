@@ -1,11 +1,7 @@
-.sg-dialog.purchase-dialog {
-  width: min(680px, 100vw - 24px);
-  max-width: none;
-  max-height: min(820px, 100dvh - 32px);
-}
+.purchase-page { width: min(100%, 720px); margin-inline: auto; }
 .purchase-body {
   overflow-wrap: anywhere;
-  background: var(--color-kumo-recessed);
+  border-radius: 0 0 22px 22px;
 }
 .purchase-body .purchase-coupon {
   display: flex;

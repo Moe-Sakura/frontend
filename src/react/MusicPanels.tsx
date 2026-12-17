@@ -1,5 +1,8 @@
 import { m } from '@/paraglide/messages.js'
-import { AudioLines, Check, Disc3, ListEnd, LocateFixed, MicVocal, Search, X } from 'lucide-react'
+import {
+  CheckIcon, CrosshairIcon, MagnifyingGlassIcon, MicrophoneStageIcon, QueueIcon, VinylRecordIcon,
+  WaveformIcon, XIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { formatTime, type LyricLine, parseLyrics, type Track } from './music'
 
@@ -8,7 +11,7 @@ export type Selection = { source: Source; index: number }
 
 export function Artwork({ track, lazy = false }: { track?: Track; lazy?: boolean }) {
   const [failed, setFailed] = useState('')
-  if (!track?.pic || failed === track.pic) { return <span className="music-placeholder"><Disc3 size={26} /></span> }
+  if (!track?.pic || failed === track.pic) { return <span className="music-placeholder"><VinylRecordIcon size={26} /></span> }
   return <img src={track.pic} alt="" draggable={false} loading={lazy ? 'lazy' : 'eager'} decoding="async"
     referrerPolicy="strict-origin-when-cross-origin" onError={() => setFailed(track.pic)} />
 }
@@ -70,7 +73,7 @@ export function Lyrics({ track, position, duration, seek }: {
   if (!Array.isArray(lines) || !lines.length) {
     return <div className="music-instrumental" role="status">
       <span className="music-record"><Artwork track={track} /></span>
-      <div>{lines === 'instrumental' ? <AudioLines size={20} /> : <MicVocal size={18} />}
+      <div>{lines === 'instrumental' ? <WaveformIcon size={20} /> : <MicrophoneStageIcon size={18} />}
         {lines === 'loading' ? m.loading() : lines === 'instrumental' ? m.music_instrumental()
           : lines === 'error' ? m.music_lyrics_error() : m.music_no_lyrics()}</div>
       {lines === 'error' && <button type="button" onClick={() => setRetry(value => value + 1)}>{m.music_reload()}</button>}
@@ -85,7 +88,7 @@ export function Lyrics({ track, position, duration, seek }: {
         onClick={() => { seek(line.time); setManual(false) }}>{line.text}</button>)}
     </div>
     {manual && <button type="button" className="music-follow-line" onClick={() => setManual(false)}>
-      <LocateFixed size={15} />{m.music_lyrics_resume()}</button>}
+      <CrosshairIcon size={15} />{m.music_lyrics_resume()}</button>}
   </div>
 }
 
@@ -128,7 +131,7 @@ export function MusicQueue({ resumePlaylist, playlist, playlistMessage, related,
         {!selected && <button type="button" className="music-pin" aria-pressed={priority}
           title={priority ? m.music_remove_next() : m.music_play_next()} aria-label={priority ? m.music_remove_next() : m.music_play_next()}
           onClick={() => onNext(priority ? null : { source: origin, index })}>
-          {priority ? <Check size={17} /> : <ListEnd size={17} />}
+          {priority ? <CheckIcon size={17} /> : <QueueIcon size={17} />}
         </button>}
       </li>
     })
@@ -144,14 +147,14 @@ export function MusicQueue({ resumePlaylist, playlist, playlistMessage, related,
         </button>)}
     </div>
     <div className="music-filter">
-      <Search size={16} />
+      <MagnifyingGlassIcon size={16} />
       <input type="search" value={filter} aria-label={m.music_find()} placeholder={m.music_find()}
         onChange={event => setFilter(event.currentTarget.value)} />
-      {filter && <button type="button" aria-label={m.clear_query()} onClick={() => setFilter('')}><X size={15} /></button>}
+      {filter && <button type="button" aria-label={m.clear_query()} onClick={() => setFilter('')}><XIcon size={15} /></button>}
     </div>
     <ol ref={list}>
       {rows(visible, tab)}
-      {following.length > 0 && <li className="music-after"><ListEnd size={15} />{m.music_up_next()} · {m.music_default()}</li>}
+      {following.length > 0 && <li className="music-after"><QueueIcon size={15} />{m.music_up_next()} · {m.music_default()}</li>}
       {rows(following, 'default')}
       {!visible.length && <li className="music-empty">
         {fetching ? m.loading() : !playlist.length && tab === 'default'

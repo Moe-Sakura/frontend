@@ -1,3 +1,4 @@
+import { createStore } from 'zustand/vanilla'
 import { m } from '@/paraglide/messages.js'
 import type { SearchStreamOptions } from '@/api/search'
 import type { PlatformResult } from '@/types/vndb'
@@ -8,6 +9,7 @@ export interface SearchRequest {
   query: string
   mode: SearchMode
   api: string
+  sites?: string[]
 }
 
 export interface SearchSnapshot {
@@ -22,23 +24,16 @@ export interface SearchSnapshot {
 type SearchStream = (params: URLSearchParams, options: SearchStreamOptions) => Promise<void>
 
 export function createSearchSession(stream: SearchStream, initial?: Omit<SearchSnapshot, 'generation'>) {
-  let snapshot: SearchSnapshot = initial ? { ...initial, generation: 0 } : {
+  const store = createStore<SearchSnapshot>(() => initial ? { ...initial, generation: 0 } : {
     generation: 0,
     request: null,
     status: 'idle',
     progress: { current: 0, total: 0 },
     platforms: new Map(),
     error: '',
-  }
+  })
   let startedAt = 0
   let current: AbortController | undefined
-  const listeners = new Set<() => void>()
-
-  function publish(update: Partial<SearchSnapshot>) {
-    snapshot = { ...snapshot, ...update }
-    for (const listener of listeners) { listener() }
-  }
-
   function invalidate() {
     const previous = current
     current = undefined
@@ -47,17 +42,19 @@ export function createSearchSession(stream: SearchStream, initial?: Omit<SearchS
 
   async function start(input: SearchRequest) {
     const request = { ...input, query: input.query.trim(), api: input.api.trim() }
-    if (!request.query) { return }
+    if (!request.query || request.sites?.length === 0) { return }
 
+    const snapshot = store.getState()
     const previous = snapshot.request
     const now = Date.now()
     if (previous && previous.query === request.query && previous.mode === request.mode && previous.api === request.api
+      && JSON.stringify(previous.sites) === JSON.stringify(request.sites)
       && (snapshot.status === 'loading' || (snapshot.status === 'complete' && now - startedAt < 800))) { return }
     startedAt = now
     invalidate()
     const controller = new AbortController()
     current = controller
-    publish({
+    store.setState({
       generation: snapshot.generation + 1,
       request,
       status: 'loading',
@@ -68,12 +65,13 @@ export function createSearchSession(stream: SearchStream, initial?: Omit<SearchS
 
     const params = new URLSearchParams({ game: request.query, mode: request.mode })
     if (request.api) { params.set('api', request.api) }
+    for (const site of request.sites ?? []) { params.append('platforms', site) }
 
     const update = (value: Partial<SearchSnapshot>) => {
-      if (current === controller) { publish(value) }
+      if (current === controller) { store.setState(value) }
     }
     const fail = (error: string) => {
-      if (snapshot.status === 'loading') { update({ status: 'error', error }) }
+      if (store.getState().status === 'loading') { update({ status: 'error', error }) }
     }
 
     try {
@@ -83,9 +81,9 @@ export function createSearchSession(stream: SearchStream, initial?: Omit<SearchS
         onProgress: (count, total) => { update({ progress: { current: count, total } }) },
         onPlatformResult: (result) => {
           if (current !== controller) { return }
-          const platforms = new Map(snapshot.platforms)
+          const platforms = new Map(store.getState().platforms)
           platforms.set(result.name, result)
-          publish({ platforms })
+          store.setState({ platforms })
         },
         onComplete: () => { update({ status: 'complete' }) },
         onError: fail,
@@ -100,15 +98,15 @@ export function createSearchSession(stream: SearchStream, initial?: Omit<SearchS
 
   function cancel() {
     invalidate()
-    if (snapshot.status === 'loading' || snapshot.status === 'error') { publish({ status: 'idle', error: '' }) }
+    const { status } = store.getState()
+    if (status === 'loading' || status === 'error') { store.setState({ status: 'idle', error: '' }) }
   }
 
   return {
-    getSnapshot: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
+    getState: store.getState,
+    getInitialState: store.getInitialState,
+    getSnapshot: store.getState,
+    subscribe: store.subscribe,
     start,
     cancel,
   }

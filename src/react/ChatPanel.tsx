@@ -1,6 +1,10 @@
+import { create } from 'zustand'
 import { Button } from '@cloudflare/kumo/components/button'
 import { m } from '@/paraglide/messages.js'
-import { ArrowDown, ChevronUp, Flag, Gavel, MessagesSquare, Send, ShieldCheck, UserRound, VolumeX } from 'lucide-react'
+import {
+  ArrowDownIcon, CaretUpIcon, ChatsIcon, FlagIcon, GavelIcon, PaperPlaneTiltIcon, ShieldCheckIcon,
+  SpeakerSlashIcon, UserCircleIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChatChallenge } from './ChatChallenge'
 import { joinChat } from './chat'
@@ -14,7 +18,12 @@ const clock = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric
 
 const windowSize = 90
 
-export function ChatPanel({ control = false }: { control?: boolean }) {
+// 仅在当前标签页保留未发送的草稿，不持久化凭证或聊天记录。
+const useComposer = create(() => ({ name: '', draft: '' }))
+const setDraft = (draft: string) => useComposer.setState({ draft })
+const setName = (name: string) => useComposer.setState({ name })
+
+export function ChatPanel({ control = false, active = true }: { control?: boolean; active?: boolean }) {
   const [challenge, setChallenge] = useState<{ sitekey: string | null; challenge: string; failed: boolean } | null>(null)
   const [newer, setNewer] = useState(false)
   const detached = useRef(false)
@@ -32,8 +41,7 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [more, setMore] = useState(false)
   const [paging, setPaging] = useState(false)
-  const [name, setName] = useState('')
-  const [draft, setDraft] = useState('')
+  const { name, draft } = useComposer()
   const [sending, setSending] = useState(false)
   const [cooldown, setCooldown] = useState(false)
   const [error, setError] = useState('')
@@ -85,10 +93,11 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
   // 软键盘弹起时，浏览器可能只缩小可视视口，100dvh 仍然挡住输入框。
   useLayoutEffect(() => {
     const viewport = window.visualViewport
-    const dialog = log.current?.closest<HTMLElement>('.chat-dialog')
-    if (!viewport || !dialog) { return }
+    const dialog = log.current?.closest<HTMLElement>('.sg-comments')
+    if (!active || !viewport || !dialog) { return }
     const syncViewport = () => {
       if (viewport.scale !== 1) { return }
+      dialog.toggleAttribute('data-keyboard', window.innerHeight - viewport.height > 90)
       dialog.style.setProperty('--chat-height', `${viewport.height}px`)
       dialog.style.setProperty('--chat-top', `${viewport.offsetTop}px`)
       const list = log.current
@@ -100,8 +109,11 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
     return () => {
       viewport.removeEventListener('resize', syncViewport)
       viewport.removeEventListener('scroll', syncViewport)
+      dialog.removeAttribute('data-keyboard')
+      dialog.style.removeProperty('--chat-height')
+      dialog.style.removeProperty('--chat-top')
     }
-  }, [])
+  }, [active])
 
   useEffect(() => {
     function markNewer(value: boolean) { detached.current = value; setNewer(value) }
@@ -236,7 +248,7 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
   // 向上翻页时保留当前阅读位置。只有在底部阅读或刚发言时才追随新消息。
   useLayoutEffect(() => {
     const list = log.current
-    if (view || challenge || !list || !messages.length) { return }
+    if (!active || view || challenge || !list || !messages.length) { return }
     const saved = anchor.current
     if (saved?.node.isConnected) {
       list.scrollTop += saved.node.getBoundingClientRect().top - saved.top
@@ -245,7 +257,7 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
       list.scrollTop = list.scrollHeight
       setJump(false)
     } else { setJump(true) }
-  }, [messages, view, challenge])
+  }, [active, messages, view, challenge])
 
   function page(type: 'older' | 'newer' | 'latest') {
     const cursor = type === 'older' ? messages[0]?.id : messages[messages.length - 1]?.id
@@ -272,10 +284,10 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
             : dev !== undefined && <span>{dev ? m.chat_dev() : m.chat_public()}</span>}
           {control ? <button type="button" disabled={!ready || busy} className="chat-admin" aria-pressed={Boolean(review)}
             aria-label={m.chat_admin()} title={m.chat_admin()} onClick={() => changeView(view ? null : { kind: 'admin' })}>
-            <ShieldCheck size={17} />{review && review.reports.length > 0 && <span>{review.reports.length}</span>}
+            <ShieldCheckIcon size={17} />{review && review.reports.length > 0 && <span>{review.reports.length}</span>}
           </button> : dev !== undefined && <a className="chat-admin" title={m.chat_admin()} aria-label={m.chat_admin()}
             target="_blank" rel="noopener noreferrer" href={dev ? 'https://online.searchgal.top/admin-dev' : 'https://online.searchgal.top/admin'}>
-            <ShieldCheck size={17} />
+            <ShieldCheckIcon size={17} />
           </a>}
         </div>
         <p>{m.chat_notice()}</p>
@@ -301,9 +313,9 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
             setJump(!atBottom.current)
           }}>
           {more && <button className="chat-older" type="button" disabled={paging || !ready}
-            onClick={() => page('older')}><ChevronUp size={14} />{paging ? m.loading() : m.chat_older()}</button>}
+            onClick={() => page('older')}><CaretUpIcon size={14} />{paging ? m.loading() : m.chat_older()}</button>}
           {!messages.length && ready && <div className="chat-empty">
-            <MessagesSquare size={32} strokeWidth={1.6} />
+            <ChatsIcon size={32} weight="regular" />
             <strong>{m.chat_empty()}</strong>
             <p>{m.chat_start()}</p>
           </div>}
@@ -317,12 +329,12 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
                 <span>#{message.sender.slice(0, 8)}</span>
                 <time dateTime={new Date(message.at).toISOString()} title={new Date(message.at).toLocaleString()}>{clock.format(message.at)}</time>
                 {!self && <button type="button" title={m.chat_mute({ name: label })} aria-label={m.chat_mute({ name: label })}
-                  onClick={() => setMuted(previous => new Set(previous).add(message.sender))}><VolumeX size={14} /></button>}
+                  onClick={() => setMuted(previous => new Set(previous).add(message.sender))}><SpeakerSlashIcon size={14} /></button>}
                 {review
                   ? <button type="button" className="mod-open" aria-label={m.chat_manage()} title={m.chat_manage()}
-                    onClick={() => changeView({ kind: 'manage', message })}><Gavel size={14} /></button>
+                    onClick={() => changeView({ kind: 'manage', message })}><GavelIcon size={14} /></button>
                   : !self && <button type="button" disabled={!ready || Boolean(until)} className="report-open" title={m.chat_report()}
-                    aria-label={m.chat_report()} onClick={() => changeView({ kind: 'report', message })}><Flag size={14} /></button>}
+                    aria-label={m.chat_report()} onClick={() => changeView({ kind: 'report', message })}><FlagIcon size={14} /></button>}
               </div>
               <p dir="auto">{message.text}</p>
             </article>
@@ -333,13 +345,13 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
         {(jump || newer) && <button type="button" className="chat-jump" disabled={paging || !ready} onClick={() => {
           if (newer) { page('latest'); return }
           if (log.current) { log.current.scrollTop = log.current.scrollHeight }
-        }}><ArrowDown size={14} />{m.chat_latest()}</button>}
+        }}><ArrowDownIcon size={14} />{m.chat_latest()}</button>}
       </div>
       <form hidden={Boolean(view || challenge || control)} className="chat-composer" onSubmit={event => { event.preventDefault(); send() }}>
         {until > 0 && <p className="chat-restriction" role="status">{(ipMuted ? m.chat_ip_until : m.chat_until)({ time: new Date(until).toLocaleString() })}</p>}
         {error && !until && <p role="alert">{error}</p>}
         <div className="chat-line">
-          <label><UserRound size={15} />
+          <label><UserCircleIcon size={15} />
             <input autoComplete="off" maxLength={16} aria-label={m.chat_nickname()} placeholder={m.chat_nickname()}
               value={name} onChange={e => setName(e.target.value)} />
           </label>
@@ -355,7 +367,7 @@ export function ChatPanel({ control = false }: { control?: boolean }) {
               }
             }} />
           <Button size="sm" variant="primary" type="submit" disabled={!ready || Boolean(until) || !draft.trim() || sending || cooldown}>
-            <Send size={15} />{m.chat_send()}
+            <PaperPlaneTiltIcon size={15} />{m.chat_send()}
           </Button>
         </div>
       </form>

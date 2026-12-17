@@ -1,5 +1,7 @@
 import { m } from '@/paraglide/messages.js'
-import { ArrowLeft, ChevronLeft, ChevronRight, Flag, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import {
+  ArrowLeftIcon, ArrowsClockwiseIcon, CaretLeftIcon, CaretRightIcon, FlagIcon, ShieldCheckIcon, TrashIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatMessage, Moderation, ModResult, ReportReason, Review } from './chat'
 
@@ -56,11 +58,11 @@ export function ChatModeration({ control, view, review, dev, busy, change, send 
     <div className="chat-moderation custom-scrollbar">
       <div className="chat-line chat-mod-top">
         <button type="button" ref={back} disabled={busy} onClick={() => change(queue ? { kind: 'admin' } : null)}>
-          <ArrowLeft size={15} />{queue ? m.chat_admin() : m.chat_back()}
+          <ArrowLeftIcon size={15} />{queue ? m.chat_admin() : m.chat_back()}
         </button>
         {review && <button type="button" disabled={busy} className="chat-logout" onClick={() => send({ action: 'logout' })}>{m.chat_logout()}</button>}
       </div>
-      <h3>{view.kind === 'report' ? <Flag size={17} /> : <ShieldCheck size={18} />}{title}</h3>
+      <h3>{view.kind === 'report' ? <FlagIcon size={17} /> : <ShieldCheckIcon size={18} />}{title}</h3>
       <fieldset disabled={busy}>
         {view.kind === 'report' && <>
           <Message item={view.message} />
@@ -85,7 +87,7 @@ export function ChatModeration({ control, view, review, dev, busy, change, send 
         {view.kind === 'admin' && review && <>
           <div className="chat-line">
             <h4>{m.chat_queue()}</h4>
-            <button type="button" aria-label={m.chat_refresh()} onClick={() => send({ action: 'list', offset: review.offset })}><RefreshCw size={15} /></button>
+            <button type="button" aria-label={m.chat_refresh()} onClick={() => send({ action: 'list', offset: review.offset })}><ArrowsClockwiseIcon size={15} /></button>
           </div>
           {!review.reports.length && <p>{m.chat_none()}</p>}
           {review.reports.map(item => <div key={item.id} className="review-entry">
@@ -106,8 +108,8 @@ export function ChatModeration({ control, view, review, dev, busy, change, send 
             <button type="button" className="mod-unban" onClick={() => send({ action: item.scope === 'ip' ? 'unmuteIp' : 'unmute', id: item.id })}>{m.chat_unban()}</button>
           </div>)}
           {(review.more || review.offset > 0) && <div className="chat-line">
-            <button type="button" disabled={!review.offset} onClick={() => send({ action: 'list', offset: review.offset - 30 })}><ChevronLeft size={14} />{m.chat_prev()}</button>
-            <button type="button" disabled={!review.more} onClick={() => send({ action: 'list', offset: review.offset + 30 })}>{m.chat_next()}<ChevronRight size={14} /></button>
+            <button type="button" disabled={!review.offset} onClick={() => send({ action: 'list', offset: review.offset - 30 })}><CaretLeftIcon size={14} />{m.chat_prev()}</button>
+            <button type="button" disabled={!review.more} onClick={() => send({ action: 'list', offset: review.offset + 30 })}>{m.chat_next()}<CaretRightIcon size={14} /></button>
           </div>}
           {review.sessions.length > 0 && <>
             <h4>{m.chat_sessions()}</h4>
@@ -156,7 +158,7 @@ export function ChatModeration({ control, view, review, dev, busy, change, send 
               </select>
             </label>
             <div className="chat-line">
-              <button type="button" className="mod-danger mod-delete" onClick={() => setConfirm('delete')}><Trash2 size={15} />{m.chat_delete()}</button>
+              <button type="button" className="mod-danger mod-delete" onClick={() => setConfirm('delete')}><TrashIcon size={15} />{m.chat_delete()}</button>
               <button type="button" className="mod-primary mod-ban" onClick={() => {
                 if (byIp) { setConfirm('ip') } else { send({ action: 'mute', id: view.message.id, minutes }) }
               }}>{byIp ? m.chat_ip_action() : m.chat_ban()}</button>

@@ -1,3 +1,4 @@
+import { bubbleProfile, publicQuery } from './danmaku.ts'
 import { adminPage, Budgets, verifyChallenge, widgetKey } from './guard.mjs'
 
 // 在线人数保持按站点隔离，聊天是不同的对象，旧版 /ws 始终只接收人数。
@@ -13,7 +14,7 @@ export default {
   fetch(request, env) {
     const url = new URL(request.url)
     const control = url.pathname === '/control' || url.pathname === '/control-dev'
-    if (!control && !['/ws', '/chat'].includes(url.pathname)) { return adminPage(request, env) }
+    if (!control && !['/ws', '/stats', '/chat', '/danmaku'].includes(url.pathname)) { return adminPage(request, env) }
     if (url.search) { return new Response(null, { status: 404 }) }
     if (control) {
       if (request.headers.get('Origin') !== url.origin) { return new Response(null, { status: 403 }) }
@@ -27,8 +28,8 @@ export default {
     if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response(null, { status: 426 })
     }
-    if (url.pathname === '/chat') { return openChat(request, env, site === 'dev' ? 'chat:dev' : 'chat:public') }
-    if (env.CHAT_IP_KEY?.length >= 32 && clientAddress(request.headers)) {
+    if (url.pathname === '/chat' || url.pathname === '/danmaku') { return openChat(request, env, site === 'dev' ? 'chat:dev' : 'chat:public') }
+    if (url.pathname === '/stats' || (env.CHAT_IP_KEY?.length >= 32 && clientAddress(request.headers))) {
       return openChat(request, env, site)
     }
     return env.ROOMS.get(env.ROOMS.idFromName(site)).fetch(new Request(request.url, { headers: { Upgrade: 'websocket' } }))
@@ -65,9 +66,19 @@ async function openChat(request, env, room) {
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(room + '\0' + address))
   const ipKey = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('')
   // 重新构造内部握手，防止访客指定其他人的标识。原始地址不写入连接附件或数据库。
-  return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(new Request(request.url, {
-    headers: { Upgrade: 'websocket', Origin: request.headers.get('Origin'), 'X-Chat-IP-Key': ipKey },
-  }))
+  const origin = request.headers.get('Origin')
+  const headers = { Upgrade: 'websocket', Origin: origin, 'X-Chat-IP-Key': ipKey }
+  if (new URL(request.url).pathname === '/danmaku') {
+    const city = origin.startsWith('https:') ? request.cf?.city : ''
+    const profile = bubbleProfile(city, request.headers.get('User-Agent') || '')
+    headers['X-Bubble-Profile'] = encodeURIComponent(JSON.stringify(profile))
+  }
+  return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(new Request(request.url, { headers }))
+}
+
+async function actorDigest(key) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 function clean(value, limit) {
@@ -105,9 +116,22 @@ export class PresenceRoom {
     const ipKey = request.headers.get('X-Chat-IP-Key')
     const now = Date.now()
     const limited = () => new Response(null, { status: 429, headers: { 'Retry-After': '30' } })
-    const tag = control ? 'admin:' : 'visitor:'
-    if (this.ctx.getWebSockets().length >= (control ? 512 : 500) ||
+    // 弹幕和聊天共用禁言表，但分开限制连接数，不向弹幕订阅者推送任何聊天内容。
+    const feed = path === '/danmaku'
+    const feeds = feed || chat ? this.ctx.getWebSockets('danmaku').length : 0
+    const tag = feed ? 'feed:' : control ? 'admin:' : 'visitor:'
+    const connections = feed ? feeds : this.ctx.getWebSockets().length - feeds
+    if (connections >= (control ? 512 : 500) ||
         (ipKey && this.ctx.getWebSockets(tag + ipKey).length >= (control ? 4 : 12))) { return limited() }
+    if (feed) {
+      if (!ipKey || !/^[0-9a-f]{64}$/.test(ipKey)) { return new Response(null, { status: 403 }) }
+      const profile = JSON.parse(decodeURIComponent(request.headers.get('X-Bubble-Profile')))
+      const [client, server] = Object.values(new WebSocketPair())
+      this.ctx.acceptWebSocket(server, ['danmaku', tag + ipKey])
+      server.serializeAttachment({ feed: true, profile, ipKey, next: 0 })
+      server.send('ready')
+      return new Response(null, { status: 101, webSocket: client })
+    }
     let history, joins
     if (chat) {
       if (!ipKey || !/^[0-9a-f]{64}$/.test(ipKey)) { return new Response(null, { status: 403 }) }
@@ -118,17 +142,13 @@ export class PresenceRoom {
         history = this.page()
       } catch { return new Response(null, { status: 503 }) }
     } else {
-      // 人数房间不访问数据库，只在进程内平滑短时峰值。
-      for (const key of ['room', ipKey].filter(Boolean)) {
-        const count = this.presence.get(key)
-        if (!count || count.until <= now) {
-          if (this.presence.size > 1024) { this.presence.clear() }
-          this.presence.set(key, { n: 1, until: now + 10000 })
-        } else if (++count.n > (key === 'room' ? 200 : 24)) { return limited() }
-      }
+      // 同一个站点的新旧客户端共用人数，只有 /stats 可以累计搜索。
+      if (path === '/stats' && !ipKey) { return new Response(null, { status: 403 }) }
+      if ((ipKey && !this.takePresence(ipKey, 24, now)) || !this.takePresence('room', 200, now)) { return limited() }
     }
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server, ipKey ? [tag + ipKey] : [])
+    if (path === '/stats') { server.serializeAttachment({ stats: true, ipKey }) }
     if (chat) {
       const sender = crypto.randomUUID()
       const origin = request.headers.get('Origin')
@@ -147,7 +167,7 @@ export class PresenceRoom {
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  // 人数房间不会访问数据库。聊天记录不设过期时间，翻页只按主键查询。
+  // 聊天记录不设过期时间，翻页只按主键查询。
   init() {
     const sql = this.ctx.storage.sql
     if (!this.initialized) {
@@ -207,7 +227,7 @@ export class PresenceRoom {
 
   // 休眠唤醒后直接读取运行时维护的连接，无需保存访客信息。
   sockets(leaving) {
-    return this.ctx.getWebSockets().filter(ws => ws !== leaving && ws.readyState === WebSocket.OPEN)
+    return this.ctx.getWebSockets().filter(ws => ws !== leaving && ws.readyState === WebSocket.OPEN && !ws.deserializeAttachment?.()?.feed)
   }
 
   queueCount(chat) {
@@ -218,20 +238,74 @@ export class PresenceRoom {
     }, 150)
   }
 
+  // 先检查地址，再扣房间额度，避免单一来源的超限请求影响其他访客。
+  takePresence(key, limit, now) {
+    const bucket = this.presence.get(key)
+    if (bucket && bucket.until > now) {
+      if (bucket.n >= limit) { return false }
+      bucket.n++
+    } else {
+      if (this.presence.size > 1024) {
+        for (const [id, entry] of this.presence) { if (entry.until <= now) { this.presence.delete(id) } }
+        if (this.presence.size > 1024) { return false }
+      }
+      this.presence.set(key, { n: 1, until: now + 10000 })
+    }
+    return true
+  }
+
+  // 每站只保存一行累计值，不存搜索词。休眠后从 SQLite 恢复。
+  searchTotals() {
+    if (!this.totals) {
+      const sql = this.ctx.storage.sql
+      sql.exec('CREATE TABLE IF NOT EXISTS search_totals (id INTEGER PRIMARY KEY, game INTEGER NOT NULL, patch INTEGER NOT NULL)')
+      this.totals = sql.exec('SELECT game,patch FROM search_totals WHERE id=1').toArray()[0] ?? { game: 0, patch: 0 }
+    }
+    return this.totals
+  }
+
+  recordSearch(ws, session, mode) {
+    if (!session.ipKey || (mode !== 'game' && mode !== 'patch')) {
+      ws.close(1008, 'Invalid search mode')
+      return
+    }
+    const now = Date.now()
+    // 只接受模式，单次固定加一。同一地址换连接仍共用限额。
+    if (!this.takePresence('search:' + session.ipKey, 20, now) || !this.takePresence('search:room', 250, now)) { return }
+    try {
+      this.searchTotals()
+      this.totals = this.ctx.storage.sql.exec(
+        'INSERT INTO search_totals(id,game,patch) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET game=game+excluded.game,patch=patch+excluded.patch RETURNING game,patch',
+        mode === 'game' ? 1 : 0, mode === 'patch' ? 1 : 0,
+      ).one()
+    } catch { this.totals = undefined }
+    this.queueCount(false)
+  }
+
   broadcastCount(chat, leaving) {
     const sockets = this.sockets(leaving)
     const count = chat ? JSON.stringify({ type: 'count', count: sockets.length }) : String(sockets.length)
-    for (const socket of sockets) { send(socket, count) }
+    let snapshot
+    for (const socket of sockets) {
+      if (chat || !socket.deserializeAttachment?.()?.stats) { send(socket, count); continue }
+      if (!snapshot) {
+        let totals
+        try { totals = this.searchTotals() } catch { totals = { game: null, patch: null } }
+        snapshot = JSON.stringify({ online: sockets.length, ...totals })
+      }
+      send(socket, snapshot)
+    }
   }
 
   webSocketClose(ws) {
-    const chat = Boolean(ws.deserializeAttachment())
+    const session = ws.deserializeAttachment()
     ws.close()
-    this.queueCount(chat)
+    if (!session?.feed) { this.queueCount(Boolean(session && !session.stats)) }
   }
 
   webSocketError(ws) {
-    this.queueCount(Boolean(ws.deserializeAttachment()))
+    const session = ws.deserializeAttachment()
+    if (!session?.feed) { this.queueCount(Boolean(session && !session.stats)) }
   }
 
   // 只把摘要用于管理操作。每次连接仍向大厅显示新的临时编号。
@@ -242,8 +316,7 @@ export class PresenceRoom {
     }
     ws.serializeAttachment({ ...session, identifying: true })
     try {
-      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
-      const actor = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')
+      const actor = await actorDigest(key)
       const restriction = this.restriction(actor, session.ipKey)
       ws.serializeAttachment({ ...ws.deserializeAttachment(), actor, identifying: false })
       send(ws, JSON.stringify({ type: 'identified', ...restriction }))
@@ -474,8 +547,34 @@ export class PresenceRoom {
     }))
   }
 
+  // 单向即时广播。只给已有订阅者发送，限流表仅保存计数和摘要。
+  async publishBubble(ws, session, data) {
+    const now = Date.now()
+    if (session.next > now) { return send(ws, 'limited') }
+    if (typeof data !== 'string' || data.length > 512) { return ws.close(1009, 'Invalid frame') }
+    let input
+    try { input = JSON.parse(data) } catch { return ws.close(1008, 'Invalid frame') }
+    const query = publicQuery(input?.query)
+    if (!query || typeof input.key !== 'string' || !/^[0-9a-f-]{36}$/.test(input.key)) {
+      return send(ws, 'skipped')
+    }
+    ws.serializeAttachment({ ...session, next: now + 4000 })
+    const actor = await actorDigest(input.key)
+    this.init()
+    if (!this.budgets.take('danmaku', { actor, ipKey: session.ipKey }, now) ||
+        this.restriction(actor, session.ipKey).until) { return send(ws, 'limited') }
+    const payload = JSON.stringify({ ...session.profile, query })
+    for (const socket of this.ctx.getWebSockets('danmaku')) {
+      if (socket.readyState === WebSocket.OPEN) { send(socket, payload) }
+    }
+  }
+
   webSocketMessage(ws, data) {
     const session = ws.deserializeAttachment()
+    if (session?.stats) { return this.recordSearch(ws, session, data) }
+    if (session?.feed) {
+      return this.publishBubble(ws, session, data).catch(() => send(ws, 'skipped'))
+    }
     if (!session) {
       ws.close(1008, 'Read only')
       this.broadcastCount(false, ws)

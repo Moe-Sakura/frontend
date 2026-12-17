@@ -5,7 +5,7 @@
 
 // API 配置
 export const API_CONFIG = {
-  defaultApiUrl: import.meta.env.VITE_DEFAULT_API_URL || 'https://cf.api.searchgal.top',
+  defaultApiUrl: (import.meta.env.VITE_API_BASE_URL?.trim() || import.meta.env.VITE_DEFAULT_API_URL || 'https://cf.api.searchgal.top').replace(/\/+$/, ''),
   vndbApiUrl: import.meta.env.VITE_VNDB_API_URL || 'https://api.vndb.org/kana/vn',
   translateApiUrl: import.meta.env.VITE_TRANSLATE_API_URL || 'https://cf.api.searchgal.top/translate',
   statusApiUrl: import.meta.env.VITE_STATUS_API_URL || 'https://status.searchgal.top',

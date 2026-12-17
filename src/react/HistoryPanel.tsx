@@ -4,14 +4,15 @@ import { Input } from '@cloudflare/kumo/components/input'
 import { japaneseTextLang } from '@/utils/textLang'
 import { m } from '@/paraglide/messages.js'
 import { getLocale } from '@/paraglide/runtime.js'
-import { Clock3, Gamepad2, Hash, Trash2, Wrench, X } from 'lucide-react'
-import { useState } from 'react'
+import { ClockIcon, GameControllerIcon, HashIcon, TrashIcon, WrenchIcon, XIcon } from '@phosphor-icons/react'
+import { useEffect, useState } from 'react'
 import { clearSearchHistory, loadSearchHistory, saveAllSearchHistory } from '@/utils/persistence'
 import type { SearchHistory } from '@/utils/persistence'
 import { ConfirmHistoryClear } from './ui/confirmHistory'
 
-export function HistoryPanel({ onSelect }: { onSelect: (item: SearchHistory) => void }) {
+export function HistoryPanel({ onSelect, version }: { version: number; onSelect: (item: SearchHistory) => void }) {
   const [history, setHistory] = useState(loadSearchHistory)
+  useEffect(() => { if (version) { setHistory(loadSearchHistory()) } }, [version])
   const [filter, setFilter] = useState('')
   const displayed = history.filter((item) => item.query.toLowerCase().includes(filter.trim().toLowerCase()))
 
@@ -26,11 +27,11 @@ export function HistoryPanel({ onSelect }: { onSelect: (item: SearchHistory) => 
       {history.length > 0 && <div className="flex items-center gap-2 px-1">
         <Input type="search" aria-label={m.filter_history()} placeholder={m.history_placeholder()} className="min-w-0 flex-1"
           value={filter} onChange={(event) => { setFilter(event.currentTarget.value) }} />
-        <ConfirmHistoryClear trigger={<Button variant="ghost" size="sm"><Trash2 />{m.clear()}</Button>}
+        <ConfirmHistoryClear trigger={<Button variant="ghost" size="sm"><TrashIcon />{m.clear()}</Button>}
           onConfirm={() => { clearSearchHistory(); setHistory([]) }} />
       </div>}
       {displayed.length === 0 && <div className="grid justify-items-center py-8 text-center">
-        <span className="mb-3 grid size-12 place-items-center rounded-lg bg-kumo-tint text-kumo-subtle"><Clock3 size={24} /></span>
+        <span className="mb-3 grid size-12 place-items-center rounded-lg bg-kumo-tint text-kumo-subtle"><ClockIcon size={24} /></span>
         <p className="text-sm text-muted-foreground">{m.empty_history()}</p>
         {history.length === 0 && <p className="mt-1 text-xs text-muted-foreground">{m.history_auto_saved()}</p>}
       </div>}
@@ -40,18 +41,18 @@ export function HistoryPanel({ onSelect }: { onSelect: (item: SearchHistory) => 
             <Button type="button" variant="ghost" className="min-w-0 flex-1 justify-start" onClick={() => { onSelect(item) }}>
               <span title={item.mode === 'game' ? m.game_mode() : m.patch_mode()} aria-hidden="true">
                 <Badge variant={item.mode === 'game' ? 'blue' : 'orange'}>
-                {item.mode === 'game' ? <Gamepad2 className="size-3" /> : <Wrench className="size-3" />}
+                {item.mode === 'game' ? <GameControllerIcon className="size-3" /> : <WrenchIcon className="size-3" />}
               </Badge></span>
               <span className="min-w-0 flex-1 truncate text-left" lang={japaneseTextLang(item.query)}>{item.query}</span>
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Hash className="size-3" /><span aria-hidden="true">{item.resultCount}</span><span className="sr-only">{m.history_count({ count: item.resultCount })}</span>
+                <HashIcon className="size-3" /><span aria-hidden="true">{item.resultCount}</span><span className="sr-only">{m.history_count({ count: item.resultCount })}</span>
               </span>
             </Button>
             <time className="flex items-center gap-1 text-[11px] text-muted-foreground" dateTime={new Date(item.timestamp).toISOString()}>
-              <Clock3 size={13} />{new Date(item.timestamp).toLocaleDateString(getLocale())}
+              <ClockIcon size={13} />{new Date(item.timestamp).toLocaleDateString(getLocale())}
             </time>
             <Button type="button" variant="ghost" shape="square" size="sm" aria-label={m.history_remove({ query: item.query })} onClick={() => { remove(item) }}>
-              <X />
+              <XIcon />
             </Button>
           </li>
         ))}

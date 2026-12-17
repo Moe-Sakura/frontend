@@ -436,3 +436,106 @@ it('双向翻页和跳回最新不遗漏已发送的消息', () => {
   room.webSocketMessage(a, JSON.stringify({ type: 'latest' }))
   expect(a.received.at(-1).messages.at(-1).id).toBe(155)
 })
+
+it('弹幕共享大厅的禁言范围，内部握手不接受来访者提供的城市和设备', async () => {
+  expect(await route('https://sg.saop.cc', '/danmaku')).toBe('chat:public')
+  expect(await route('https://dev.searchgal.top', '/danmaku')).toBe('chat:dev')
+  expect((await route('https://example.org', '/danmaku')).status).toBe(403)
+  expect((await route('https://sg.saop.cc', '/danmaku?query=hello')).status).toBe(404)
+  const request = new Request('https://online.searchgal.top/danmaku', {
+    headers: { Origin: 'https://www.searchgal.top', Upgrade: 'websocket', 'CF-Connecting-IP': '192.0.2.4',
+      'User-Agent': 'Android 13; Firefox/134', 'X-Bubble-Profile': 'untrusted' },
+  })
+  request.cf = { city: '上海' }
+  const ROOMS = { idFromName: name => name, get: () => ({ fetch: req => req.headers }) }
+  const headers = await worker.fetch(request, { ROOMS, CHAT_IP_KEY: 'a'.repeat(32) })
+  expect(JSON.parse(decodeURIComponent(headers.get('X-Bubble-Profile')))).toEqual({ city: '上海', device: 'Android', browser: 'Firefox' })
+  expect(headers.has('User-Agent')).toBe(false)
+  expect(headers.has('CF-Connecting-IP')).toBe(false)
+})
+
+it('弹幕只广播给订阅者，既不进入聊天计数或历史，也不绕开 IP 禁言与冷却', async () => {
+  const { ctx, room, a, b, db } = chat()
+  const profile = { city: 'Shanghai', device: 'Android', browser: 'Firefox' }
+  const feed = () => {
+    let attachment = { feed: true, ipKey: 'feed-net', next: 0, profile }
+    return { readyState: 1, send: vi.fn(), close: vi.fn(), deserializeAttachment: () => attachment, serializeAttachment: next => { attachment = next } }
+  }
+  const user = feed()
+  const other = feed()
+  ctx.getWebSockets = tag => tag === 'danmaku' ? [user, other] : [a, b, user, other]
+  room.broadcastCount(true)
+  expect(a.received[0]).toEqual({ type: 'count', count: 2 })
+  room.webSocketMessage(a, JSON.stringify({ type: 'say', name: '', text: 'chat' }))
+  expect(user.send).not.toHaveBeenCalled()
+  const key = crypto.randomUUID()
+  const msg = JSON.stringify({ key, query: '夏日口袋', city: 'spoofed', name: 'guest', browser: 'bad' })
+  await room.webSocketMessage(user, JSON.stringify({ key, query: 'abc@example.org' }))
+  expect(other.send).not.toHaveBeenCalled()
+  await room.webSocketMessage(user, msg)
+  expect(JSON.parse(other.send.mock.calls[0][0])).toEqual({ ...profile, query: '夏日口袋' })
+  expect(a.received).toHaveLength(2)
+  expect(room.page().messages.map(m => m.text)).toEqual(['chat'])
+  await room.webSocketMessage(user, msg)
+  expect(user.send).toHaveBeenLastCalledWith('limited')
+  db.prepare('INSERT INTO ip_mutes VALUES (?,?,?,?,?)').run('feed-net', 3, 's', 'n', Date.now() + 10000)
+  await room.webSocketMessage(other, msg)
+  expect(other.send.mock.calls.map(([data]) => data)).toHaveLength(2)
+  expect(other.send).toHaveBeenLastCalledWith('limited')
+  db.close()
+})
+
+it('新统计连接和旧人数连接共用本站房间，镜像和开发站单独累计', async () => {
+  for (const [origin, site] of [['https://www.searchgal.top', 'www'], ['https://searchgal.top', 'www'],
+    ['https://sg.saop.cc', 'sg'], ['https://dev.searchgal.top', 'dev']]) {
+    expect(await route(origin, '/stats')).toBe(site)
+  }
+  expect((await route('https://invalid.example', '/stats')).status).toBe(403)
+  expect((await route('https://sg.saop.cc', '/stats?mode=patch')).status).toBe(404)
+})
+
+it('按模式累计、合并推送，重建对象后总数保留，旧连接始终只接收人数', () => {
+  vi.useFakeTimers()
+  const { room, ctx, a, b, db } = chat()
+  a.serializeAttachment({ stats: true, ipKey: 'first' })
+  b.serializeAttachment({ stats: true, ipKey: 'second' })
+  const legacy = { readyState: 1, send: vi.fn(), deserializeAttachment: () => null }
+  ctx.getWebSockets = () => [a, b, legacy]
+  room.broadcastCount(false)
+  expect(a.received).toEqual([{ online: 3, game: 0, patch: 0 }])
+  room.webSocketMessage(a, 'game')
+  room.webSocketMessage(a, 'patch')
+  room.webSocketMessage(b, 'game')
+  vi.advanceTimersByTime(151)
+  expect(a.received).toHaveLength(2)
+  expect(a.received.at(-1)).toEqual({ online: 3, game: 2, patch: 1 })
+  expect(b.received).toEqual(a.received)
+  expect(legacy.send.mock.calls.every(([frame]) => frame === '3')).toBe(true)
+  const wake = new PresenceRoom(ctx, room.env)
+  expect(wake.searchTotals()).toEqual({ game: 2, patch: 1 })
+  wake.webSocketMessage(b, 'patch')
+  wake.webSocketClose(a)
+  ctx.getWebSockets = () => [b, legacy]
+  vi.advanceTimersByTime(151)
+  expect(b.received.at(-1)).toEqual({ online: 2, game: 2, patch: 2 })
+  expect(db.prepare('SELECT count(*) AS n FROM search_totals').get().n).toBe(1)
+  db.close()
+})
+
+it('统计通道拒绝携带查询词或指定增量，按地址合并限流', () => {
+  vi.useFakeTimers()
+  const { room, a, b, db } = chat()
+  for (const socket of [a, b]) { socket.serializeAttachment({ stats: true, ipKey: 'same' }) }
+  room.webSocketMessage(a, '{"mode":"game","count":99,"query":"ignored"}')
+  expect(a.close).toHaveBeenCalledWith(1008, 'Invalid search mode')
+  expect(room.searchTotals()).toEqual({ game: 0, patch: 0 })
+  for (let i = 0; i < 260; i++) { room.webSocketMessage(b, 'patch') }
+  expect(room.searchTotals()).toEqual({ game: 0, patch: 20 })
+  const other = { deserializeAttachment: () => ({ stats: true, ipKey: 'different' }) }
+  room.webSocketMessage(other, 'game')
+  expect(room.searchTotals()).toEqual({ game: 1, patch: 20 })
+  vi.advanceTimersByTime(10001)
+  room.webSocketMessage(b, 'game')
+  expect(room.searchTotals()).toEqual({ game: 2, patch: 20 })
+  db.close()
+})

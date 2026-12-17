@@ -1,0 +1,71 @@
+.search-page { position: relative; }
+.sea-sky {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  top: calc(max(12px, env(safe-area-inset-top)) - var(--app-top));
+  width: calc(100vw - var(--offset) - 32px);
+  left: 50%;
+  transform: translateX(-50%);
+  height: 42px;
+  overflow: hidden;
+  container-type: inline-size;
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+}
+@media (min-height: 670px) {
+  .search-page[data-results=false] .sea-sky { height: 84px; }
+}
+@media (min-height: 790px) {
+  .search-page[data-results=false] .sea-sky { height: 126px; }
+}
+@media (min-height: 920px) {
+  .search-page[data-results=false] .sea-sky { height: 168px; }
+}
+.sea-line {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  min-height: 33px;
+  color: var(--text-color-kumo-default);
+  border: 1px solid var(--sg-line);
+  background-color: var(--sg-surface);
+  border-radius: 999px;
+  padding: 6px 14px;
+  line-height: 1.4;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sea-line svg, .sea-line strong { color: var(--sg-accent); }
+.sea-line em { font-style: normal; font-size: 11px; color: var(--sg-subtle); }
+.sea-line strong::before { content: '「'; }
+.sea-line strong::after { content: '」'; }
+.sea-line[data-moving=true] {
+  animation: sea-pass calc(14s + var(--lane) * 1.4s) linear both;
+  animation-delay: calc(var(--lane) * -1.2s);
+}
+@keyframes sea-pass {
+  from { transform: translateX(100cqw); }
+  to { transform: translateX(-100%); }
+}
+.sea-line[data-moving=false] {
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 94%;
+  font-size: 12px;
+}
+.sea-line[data-moving=false] :is(strong, span) { overflow: hidden; text-overflow: ellipsis; }
+.sea-line[data-moving=false] strong { min-width: 34%; }
+.sea-preview {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: 100%;
+  height: 84px;
+}
+@media (max-width: 767px) {
+  .sea-line { font-size: 12px; }
+  .sea-line[data-moving=true] { animation-duration: calc(10s + var(--lane) * 1s); }
+}

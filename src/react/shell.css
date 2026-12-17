@@ -1,4 +1,4 @@
-:where(.toolbar-button, .fab-button, .nav-item, .search-submit, .sg-history li button) {
+:where(.fab-button, .nav-item, .search-submit, .history-page li button, .app-link) {
   position: relative;
 }
 .sg-ripple {

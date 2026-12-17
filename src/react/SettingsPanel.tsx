@@ -10,17 +10,22 @@ import { Tabs } from '@cloudflare/kumo/components/tabs'
 import { m } from '@/paraglide/messages.js'
 import { isLocale, locales } from '@/paraglide/runtime.js'
 import type { Locale } from '@/paraglide/runtime.js'
-import { CodeXml, History, Monitor, Moon, Palette, RotateCcw, Server, SlidersHorizontal, Sun, Volume2 } from 'lucide-react'
+import {
+  ArrowCounterClockwiseIcon, ClockCounterClockwiseIcon, CodeIcon, HardDrivesIcon, MonitorIcon, MoonIcon,
+  PaletteIcon, SlidersHorizontalIcon, SpeakerHighIcon, SunIcon,
+} from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@cloudflare/kumo/components/link'
 import { isApiReachable } from '@/utils/apiHealth'
 import { playTap, playToggleOn, playToggleOff, syncSoundWithSettings } from '@/composables/useSound'
-import repositoryData from '@/data/repository-opengraph.json'
 import apiData from '@/data/api.json'
+import { API_CONFIG } from '@/config/env'
 import { DEFAULT_THEME_PRESET, getThemePreset, THEME_PRESETS } from '@/config/themePresets'
 import { DEFAULT_RADIUS_PERCENT, percentToRem } from '@/utils/radius'
 import { clearSearchHistory, loadSearchHistory, saveAllSearchHistory } from '@/utils/persistence'
 import type { SearchHistory } from '@/utils/persistence'
+import { DanmakuPreview, useDanmakuPreferences } from './Danmaku'
+import { preview } from './danmakuStream'
 import { CodeEditor } from './CodeEditor'
 import { CustomColorPicker } from './ui/colorPicker'
 import { ConfirmHistoryClear } from './ui/confirmHistory'
@@ -31,9 +36,9 @@ import type { Appearance } from './appearance'
 const languages: Record<Locale, string> = { zh: '简体中文', ja: '日本語', en: 'English' }
 
 const themeModes = [
-  { value: 'system', label: m.follow_system, Icon: Monitor },
-  { value: 'light', label: m.light_theme, Icon: Sun },
-  { value: 'dark', label: m.dark_theme, Icon: Moon },
+  { value: 'system', label: m.follow_system, Icon: MonitorIcon },
+  { value: 'light', label: m.light_theme, Icon: SunIcon },
+  { value: 'dark', label: m.dark_theme, Icon: MoonIcon },
 ] as const
 
 const apiFields = [
@@ -61,11 +66,16 @@ const toggles = [
   ['autoLoadMore', m.auto_load_more],
 ] as const
 
+const defaultBackend = API_CONFIG.defaultApiUrl
+const backends = apiData.servers.some(({ url }) => url === defaultBackend)
+  ? apiData.servers
+  : [{ url: defaultBackend, label: defaultBackend }, ...apiData.servers]
+
 function BackendOptions({ selected, onSelect }: { selected: string; onSelect: (url: string) => void }) {
   const [latency, setLatency] = useState<Record<string, number | null>>({})
   useEffect(() => {
     let active = true
-    for (const { url } of apiData.servers) {
+    for (const { url } of backends) {
       queueMicrotask(async () => {
         if (!active) { return }
         const start = performance.now()
@@ -77,9 +87,9 @@ function BackendOptions({ selected, onSelect }: { selected: string; onSelect: (u
     return () => { active = false }
   }, [])
   return <div className="space-y-3">
-    <Radio.Group legend={m.pick_backend()} value={selected || apiData.servers[0]?.url}
-      onValueChange={(url) => { if (url) { playTap(); onSelect(url) } }}>
-      {apiData.servers.map(({ url, label }) => {
+    <Radio.Group legend={m.pick_backend()} value={selected || defaultBackend}
+      onValueChange={(url) => { if (url) { playTap(); onSelect(url === defaultBackend ? '' : url) } }}>
+      {backends.map(({ url, label }) => {
         const ms = latency[url]
         return <Radio.Item key={url} value={url} label={<span className="inline-flex flex-wrap items-center gap-2">
           {label}<span className="text-xs text-muted-foreground tabular-nums">{ms === undefined ? m.testing_backend() : ms === null ? m.unreachable() : `${ms} ms`}</span>
@@ -103,6 +113,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
   onSave: (settings: UserSettings) => void
 }) {
   const [draft, setDraft] = useState(settings)
+  const { hidden, privateSearch, setVisible, setPrivateSearch } = useDanmakuPreferences()
   const previousApi = useRef(settings.customApi)
   useEffect(() => {
     const previous = previousApi.current
@@ -154,7 +165,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
     <form id="site-settings" className="settings-body mx-auto max-w-3xl space-y-4 px-4 py-6 sm:px-6 sm:py-8" onSubmit={(event) => { event.preventDefault(); onSave({ ...draft, customApi: draft.customApi.trim().replace(/\/+$/, '') }) }}>
       <LayerCard className="panel-card space-y-5 p-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-8 shrink-0 place-items-center section-icon"><Palette size={17} /></span>
+          <span className="grid size-8 shrink-0 place-items-center section-icon"><PaletteIcon size={17} /></span>
           <div className="mr-auto">
             <h3 className="text-base font-semibold">{m.appearance()}</h3>
             <p className="text-xs text-muted-foreground sm:text-sm">{m.appearance_summary()}</p>
@@ -162,7 +173,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
           <Button type="button" variant="ghost" size="xs" className="text-muted-foreground"
             disabled={look.themeMode === 'system' && look.themeColor === DEFAULT_THEME_PRESET && look.radius === DEFAULT_RADIUS_PERCENT}
             aria-label={m.reset_appearance()} onClick={() => { setLook({ themeMode: 'system', themeColor: DEFAULT_THEME_PRESET, radius: DEFAULT_RADIUS_PERCENT }) }}>
-            <RotateCcw />
+            <ArrowCounterClockwiseIcon />
           </Button>
         </div>
         <div className="space-y-2">
@@ -192,7 +203,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
         </div>
       </LayerCard>
       <LayerCard className="panel-card space-y-4 p-5">
-        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><Volume2 size={17} /></span>{m.search_and_sound()}</h3>
+        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><SpeakerHighIcon size={17} /></span>{m.search_and_sound()}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           {toggles.map(([key, label]) => (
             <Switch key={key} label={label()} checked={draft[key]}
@@ -206,6 +217,22 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
               }} />
           ))}
         </div>
+        <div className="space-y-3 border-y border-kumo-line py-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Switch label={m.sea_title()} checked={!hidden} onCheckedChange={checked => {
+              setVisible(checked)
+              if (checked) { playToggleOn() } else { playToggleOff() }
+            }} />
+            <Switch label={m.sea_private()} checked={privateSearch} onCheckedChange={checked => {
+              setPrivateSearch(checked)
+              if (checked) { playToggleOn() } else { playToggleOff() }
+            }} />
+          </div>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            {m.sea_display_hint()} {privateSearch ? m.sea_private_hint() : m.sea_hint()}
+          </p>
+          {preview && !hidden && <DanmakuPreview animations={draft.enableAnimations && !window.matchMedia('(prefers-reduced-motion: reduce)').matches} />}
+        </div>
         <Input type="number" label={m.results_per_source()} min={1} max={100} required
           value={draft.resultsPerPage || ''} onChange={(event) => {
             setDraft({ ...draft, resultsPerPage: Number(event.currentTarget.value) })
@@ -214,7 +241,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
           }} />
       </LayerCard>
       <LayerCard className="panel-card space-y-4 p-5">
-        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><History size={17} /></span>{m.history()}</h3>
+        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><ClockCounterClockwiseIcon size={17} /></span>{m.history()}</h3>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={exportHistory}>{m.export_history()}</Button>
           <Button type="button" variant="outline" onClick={() => { historyInput.current?.click() }}>{m.import_history()}</Button>
@@ -229,7 +256,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
         {status && <Banner role="status">{status}</Banner>}
       </LayerCard>
       <LayerCard className="panel-card space-y-4 p-5">
-        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><Server size={17} /></span>{m.search_backend()}</h3>
+        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><HardDrivesIcon size={17} /></span>{m.search_backend()}</h3>
         <BackendOptions selected={draft.customApi} onSelect={(customApi) => setDraft({ ...draft, customApi })} />
         <Input label={m.custom_api()} type="url" value={draft.customApi}
           onChange={(event) => { setDraft({ ...draft, customApi: event.currentTarget.value }) }} />
@@ -241,7 +268,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
       </LayerCard>
       <LayerCard className="panel-card overflow-hidden">
         <h3 className="flex items-center gap-3 px-4 pt-4 pb-2 text-base font-semibold">
-          <span className="grid size-8 place-items-center section-icon"><CodeXml size={16} /></span>{m.custom_code()}
+          <span className="grid size-8 place-items-center section-icon"><CodeIcon size={16} /></span>{m.custom_code()}
         </h3>
         <Tabs className="px-4" variant="underline" value={activeCode} onValueChange={setActiveCode}
           tabs={codeFields.map(([value, label]) => ({ value, label }))} />
@@ -252,23 +279,12 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
         ))}
       </LayerCard>
       <LayerCard className="panel-card space-y-4 p-5">
-        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><SlidersHorizontal size={17} /></span>{m.advanced_api()}</h3>
+        <h3 className="flex items-center gap-3 text-base font-semibold"><span className="grid size-8 shrink-0 place-items-center section-icon"><SlidersHorizontalIcon size={17} /></span>{m.advanced_api()}</h3>
         {apiFields.map(([key, label]) => (
           <Input key={key} label={label()} type={key === 'aiTranslateApiKey' ? 'password' : 'text'} autoComplete="off"
             value={draft[key]} onChange={(event) => { setDraft({ ...draft, [key]: event.currentTarget.value }) }} />
         ))}
         <Button type="button" variant="outline" onClick={() => { setDraft({ ...draft, ...DEFAULT_API_CONFIG }) }}>{m.reset_defaults()}</Button>
-      </LayerCard>
-      <LayerCard className="panel-card space-y-4 p-5">
-        <h3 className="text-base font-semibold">{m.about_project()}</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {repositoryData.repositories.map((href) => (
-            <Link key={href} variant="plain" href={href} target="_blank" rel="noopener noreferrer"
-              className="rounded-xl border border-border p-3" onClick={playTap}>
-              {new URL(href).pathname.slice(1)} ↗
-            </Link>
-          ))}
-        </div>
       </LayerCard>
     </form>
   )

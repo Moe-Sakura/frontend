@@ -82,9 +82,6 @@ export default defineConfig(({ mode }) => ({
             if (id.includes('/@cloudflare/kumo/') || id.includes('/@base-ui/') || id.includes('/@phosphor-icons/')) {
               return undefined;
             }
-            if (id.includes('/lucide-react/')) {
-              return 'ui-libs';
-            }
             if (id.includes('/artalk/')) {
               return 'artalk';
             }
@@ -103,7 +100,7 @@ export default defineConfig(({ mode }) => ({
     include: [
       'react',
       'react-dom/client',
-      'lucide-react',
+      '@phosphor-icons/react',
     ],
     exclude: ['artalk'],
   },

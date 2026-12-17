@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { clearSearchLocation, hasSearchLocation, readSearchLocation, readSitePanel, writeSearchLocation, writeSitePanel } from './searchLocation'
+import { clearSearchLocation, hasSearchLocation, readSearchLocation, readSitePanel, sitePanelTarget, writeSearchLocation, writeSitePanel } from './searchLocation'
 
 test('panel navigation preserves the search link and unrelated query parameters', () => {
   const original = new URLSearchParams('ref=home')
@@ -31,4 +31,21 @@ test('chat links preserve the search and campaign on close', () => {
   const chat = writeSitePanel(base, 'chat')
   expect(readSitePanel(chat)).toBe('chat')
   expect(writeSitePanel(chat, null).toString()).toBe(base.toString())
+})
+
+test('Artalk anchors open the guestbook and stop overriding the active tab on switch or close', () => {
+  const params = new URLSearchParams('ref=home&panel=chat')
+  const hash = '#atk-comment-42'
+  expect(readSitePanel(params, hash)).toBe('comments')
+  expect(readSitePanel(new URLSearchParams(), hash)).toBe('comments')
+  expect(sitePanelTarget(params, hash, 'chat')).toEqual({ search: 'ref=home&panel=chat', hash: '' })
+  expect(sitePanelTarget(params, hash, null)).toEqual({ search: 'ref=home', hash: '' })
+})
+
+test('switching discussion tabs keeps other anchors and the original search intact', () => {
+  const params = new URLSearchParams('s=CLANNAD&panel=chat')
+  const next = sitePanelTarget(params, '#results', 'comments')
+  expect(next).toEqual({ search: 's=CLANNAD&panel=comments', hash: '#results' })
+  expect(readSitePanel(new URLSearchParams(next.search), next.hash)).toBe('comments')
+  expect(readSitePanel(params)).toBe('chat')
 })

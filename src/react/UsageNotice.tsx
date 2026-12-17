@@ -2,11 +2,14 @@ import { Banner } from '@cloudflare/kumo/components/banner'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Link as KumoLink } from '@cloudflare/kumo/components/link'
 import { m } from '@/paraglide/messages.js'
-import { GitPullRequestArrow, Info, Link2 } from 'lucide-react'
+import {
+  ArrowUpRightIcon, GitPullRequestIcon, GithubLogoIcon, InfoIcon, KeyboardIcon, LinkSimpleIcon,
+} from '@phosphor-icons/react'
+import { playTap } from '@/composables/useSound'
+import repositoryData from '@/data/repository-opengraph.json'
 import { USAGE_CALLOUTS, USAGE_FOOTER_CALLOUTS, USAGE_TIPS } from '@/config/usageNotice'
 import type { UsageCallout } from '@/config/usageNotice'
-import * as motion from 'motion/react-m'
-import { enter } from './pageMotion'
+import { ShortcutList } from './ShortcutList'
 import { RichText } from './RichText'
 import { FALLBACK_FRIEND_LOGO, FRIEND_LINKS, FRIEND_SUBMIT_URL, friendLogoSources } from '@/config/friendLinks'
 import { useState } from 'react'
@@ -38,11 +41,11 @@ function Callout({ callout }: { callout: UsageCallout }) {
   )
 }
 
-export function UsageNotice({ animations }: { animations: boolean }) {
+export function UsageNotice() {
   return (
-    <motion.section className="home-information" {...enter(animations, 0, 0.18)}>
-      <LayerCard className="usage-notice space-y-4 p-4 sm:p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-base font-semibold"><span className="section-icon grid size-8 place-items-center"><Info size={18} /></span>{m.usage()}</h2>
+    <section className="home-information">
+      <LayerCard id="usage" className="usage-notice space-y-4 p-4 sm:p-6">
+        <h2 className="flex items-center gap-2 text-base font-semibold"><span className="section-icon grid size-8 place-items-center"><InfoIcon size={18} /></span>{m.usage()}</h2>
         {USAGE_CALLOUTS.map((callout) => <Callout key={callout.key} callout={callout} />)}
         <ul className="tips-list">
           {USAGE_TIPS.map(({ html, icon: Icon, key, iconClass }) => (
@@ -54,10 +57,31 @@ export function UsageNotice({ animations }: { animations: boolean }) {
         </ul>
         {USAGE_FOOTER_CALLOUTS.map((callout) => <Callout key={callout.key} callout={callout} />)}
       </LayerCard>
+      <LayerCard id="shortcuts" className="space-y-4 p-4 sm:p-6">
+        <h2 className="flex items-center gap-2 font-semibold"><KeyboardIcon size={19} />{m.keyboard()}</h2>
+        <ShortcutList />
+      </LayerCard>
+      <LayerCard className="project-repositories space-y-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 font-semibold"><GithubLogoIcon size={19} />{m.about_project()}</h2>
+          <KumoLink variant="plain" className="exchange-link flex items-center gap-1.5 px-3 py-2 text-xs font-semibold"
+            href="https://github.com/Moe-Sakura" target="_blank" rel="noopener noreferrer" aria-label={m.open_github()}>
+            GitHub<ArrowUpRightIcon size={15} aria-hidden="true" />
+          </KumoLink>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {repositoryData.repositories.map((href) => (
+            <KumoLink key={href} variant="plain" href={href} target="_blank" rel="noopener noreferrer" onClick={playTap}
+              className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border p-3 text-sm font-medium hover:bg-kumo-tint">
+              {new URL(href).pathname.slice(1)}<ArrowUpRightIcon size={16} aria-hidden="true" />
+            </KumoLink>
+          ))}
+        </div>
+      </LayerCard>
       {FRIEND_LINKS.length > 0 && <LayerCard className="friends p-4 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 size={18} />{m.friend_links()}</h2>
-          <KumoLink variant="plain" href={FRIEND_SUBMIT_URL} target="_blank" rel="noopener noreferrer" className="exchange-link flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"><GitPullRequestArrow size={14} />{m.friend_exchange()}</KumoLink>
+          <h2 className="flex items-center gap-2 text-base font-semibold"><LinkSimpleIcon size={18} />{m.friend_links()}</h2>
+          <KumoLink variant="plain" href={FRIEND_SUBMIT_URL} target="_blank" rel="noopener noreferrer" className="exchange-link flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"><GitPullRequestIcon size={14} />{m.friend_exchange()}</KumoLink>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {FRIEND_LINKS.map((friend) => <KumoLink variant="plain" href={friend.url} key={friend.url} target="_blank" rel="noopener noreferrer" className="friend-card flex min-w-0 items-center rounded-md border border-border bg-background p-3">
@@ -66,6 +90,6 @@ export function UsageNotice({ animations }: { animations: boolean }) {
           </KumoLink>)}
         </div>
       </LayerCard>}
-    </motion.section>
+    </section>
   )
 }

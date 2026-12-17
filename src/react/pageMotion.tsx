@@ -1,7 +1,6 @@
 import { animate } from 'motion/mini'
 import * as motion from 'motion/react-m'
-import { useState } from 'react'
-import type { PointerEvent } from 'react'
+import { type PointerEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 export function enter(animations: boolean, y = 20, delay = 0, duration = 0.6) {
   return {
@@ -9,6 +8,57 @@ export function enter(animations: boolean, y = 20, delay = 0, duration = 0.6) {
     animate: { opacity: 1, y: 0 },
     transition: { duration: animations ? duration : 0, delay: animations ? delay : 0, ease: 'easeOut' as const },
   }
+}
+
+// 只在切页时移动新内容。复用同一容器，聊天和留言切换时不重建连接或编辑器。
+export function MotionPanel({ step, enabled, horizontal, className, children }: {
+  step: number
+  enabled: boolean
+  horizontal: boolean
+  className: string
+  children: ReactNode
+}) {
+  const panel = useRef<HTMLDivElement>(null)
+  const previous = useRef(step)
+  useLayoutEffect(() => {
+    const direction = Math.sign(step - previous.current)
+    previous.current = step
+    const node = panel.current
+    if (!node || !enabled || !direction) { return }
+    const offset = direction * (horizontal ? 30 : 22)
+    const animation = animate(node, {
+      opacity: [0, 1],
+      transform: [`translate${horizontal ? 'X' : 'Y'}(${offset}px)`, 'none'],
+    }, { duration: 0.32, ease: [0.22, 0.75, 0.24, 1] })
+    return () => {
+      animation.stop()
+      node.style.removeProperty('transform')
+      node.style.removeProperty('opacity')
+    }
+  }, [step, enabled, horizontal])
+
+  return <div className={className} ref={panel}>{children}</div>
+}
+
+// 高亮层跟随选中项，链接本身的点击范围和键盘焦点保持固定。
+export function useNavigationMotion(index: number, enabled: boolean) {
+  const nav = useRef<HTMLElement>(null)
+  const previous = useRef(index)
+  useLayoutEffect(() => {
+    const links = nav.current?.querySelectorAll<HTMLElement>('.app-link')
+    const from = links?.[previous.current]
+    const to = links?.[index]
+    previous.current = index
+    const pill = to?.querySelector<HTMLElement>('.nav-selection')
+    if (!from || !to || from === to || !pill || !enabled) { return }
+    const x = from.offsetLeft - to.offsetLeft
+    const y = from.offsetTop - to.offsetTop
+    const animation = animate(pill, {
+      transform: [`translate(${x}px, ${y}px)`, 'none'],
+    }, { duration: 0.3, ease: [0.22, 0.75, 0.24, 1] })
+    return () => { animation.stop(); pill.style.removeProperty('transform') }
+  }, [index, enabled])
+  return nav
 }
 
 // 每张壁纸只选一次方向，搜索、输入和切换面板时不重播。
@@ -21,10 +71,12 @@ const paths = [
   ['scale(1.1) translateY(-3%)', 'scale(1.1) translateY(3%)'],
 ] as const
 
-export function Wallpaper({ url, animations }: { url: string; animations: boolean }) {
+export function Wallpaper({ image, animations }: { image: HTMLImageElement; animations: boolean }) {
   const [[from, to]] = useState(() => paths[Math.floor(Math.random() * paths.length)] ?? paths[0])
-  return <motion.div className="ken-burns absolute inset-0 bg-cover bg-center bg-no-repeat"
-    style={{ backgroundImage: `url("${url}")` }}
+  const mount = useCallback((node: HTMLDivElement | null) => {
+    if (node) { node.replaceChildren(image) }
+  }, [image])
+  return <motion.div ref={mount} className="ken-burns absolute inset-0"
     initial={animations ? { opacity: 0, transform: from } : false}
     animate={{ opacity: 1, transform: animations ? to : 'none' }}
     exit={{ opacity: 0, transition: { duration: animations ? 1.5 : 0 } }}
@@ -37,7 +89,7 @@ export function Wallpaper({ url, animations }: { url: string; animations: boolea
 // 在按钮内部单独裁剪波纹，保留 Kumo 的焦点环和点击区域。
 export function ripple(event: PointerEvent<HTMLElement>) {
   if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) { return }
-  const target = event.target.closest<HTMLElement>('.toolbar-button, .fab-button, .nav-item, .search-submit, .sg-history li button')
+  const target = event.target.closest<HTMLElement>('.fab-button, .nav-item, .search-submit, .history-page li button, .app-link')
   if (!target || target.matches(':disabled, [aria-disabled=true]')) { return }
   const rect = target.getBoundingClientRect()
   const layer = document.createElement('span')

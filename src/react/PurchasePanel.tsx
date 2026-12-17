@@ -3,7 +3,7 @@ import { Button, LinkButton } from '@cloudflare/kumo/components/button'
 import { Collapsible } from '@cloudflare/kumo/components/collapsible'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Link } from '@cloudflare/kumo/components/link'
-import { ArrowUpRight, ChevronDown, Monitor, Ticket } from 'lucide-react'
+import { ArrowUpRightIcon, CaretDownIcon, MonitorIcon, TicketIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Edition, PurchaseCatalog, PurchaseLink } from '@/api/vndbPurchases'
 import voucher from '@/assets/dlsite-voucher.svg'
@@ -23,7 +23,7 @@ function CouponArtwork({ multiple }: { multiple: boolean }) {
       <span className="text-xs font-medium text-white/90">{m.purchase_sponsored()}</span>
       <strong className="text-lg leading-tight font-bold sm:text-2xl">{m.purchase_promo()}</strong>
       <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-rose-900 sm:text-sm">
-        <Ticket size={16} />{multiple ? m.purchase_choose() : m.purchase_claim()}{multiple ? <ChevronDown size={15} /> : <ArrowUpRight size={15} />}
+        <TicketIcon size={16} />{multiple ? m.purchase_choose() : m.purchase_claim()}{multiple ? <CaretDownIcon size={15} /> : <ArrowUpRightIcon size={15} />}
       </span>
       <span className="mt-1 text-xs font-normal text-white/95">{m.purchase_return_hint()}</span>
     </span>
@@ -90,7 +90,7 @@ function Coupon({ href, workId, group }: { href: string; workId: string; group: 
       <div className="flex flex-wrap items-center gap-2">
         <LinkButton variant="primary" {...destination.anchor}
           className="purchase-continue" onClick={() => selectProduct(null)}>
-          {m.purchase_continue()} <ArrowUpRight size={16} />
+          {m.purchase_continue()} <ArrowUpRightIcon size={16} />
         </LinkButton>
         <Button variant="ghost" size="sm" onClick={() => selectProduct(null)}>{m.purchase_back()}</Button>
       </div>
@@ -121,7 +121,7 @@ function Coupon({ href, workId, group }: { href: string; workId: string; group: 
       className="purchase-item border-t border-kumo-line" onClick={() => selectProduct(link.url)}>
       <EditionDetails edition={link.editions[0]} />
       <span className="text-xs">{productCode(link)}</span>
-      <ArrowUpRight size={16} className="shrink-0" />
+      <ArrowUpRightIcon size={16} className="shrink-0" />
     </Link>)}
   </LayerCard>
 }
@@ -130,7 +130,7 @@ function EditionDetails({ edition }: { edition: Edition }) {
   return <span className="flex min-w-0 flex-1 flex-col gap-1.5" data-release={edition.id}>
     <span className="font-semibold text-kumo-default" lang={japaneseTextLang(edition.title)}>{edition.title}</span>
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-      {edition.platforms.length > 0 && <span className="inline-flex items-center gap-1"><Monitor size={13} />{edition.platforms.map(formatPlatform).join(' / ')}</span>}
+      {edition.platforms.length > 0 && <span className="inline-flex items-center gap-1"><MonitorIcon size={13} />{edition.platforms.map(formatPlatform).join(' / ')}</span>}
       {edition.released && <span>{edition.released}</span>}
       {edition.publisher && <span>{edition.publisher}</span>}
     </span>
@@ -150,12 +150,12 @@ function StoreItem({ link, isDlsite }: { link: PurchaseLink; isDlsite: boolean }
       {link.region && <Badge variant="blue">{regions[link.region]()}</Badge>}
       {isDlsite ? <span className="flex shrink-0 flex-col items-end gap-1">
         <span className="purchase-buy inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold">
-          {m.purchase_title()} <ArrowUpRight aria-hidden="true" size={15} />
+          {m.purchase_title()} <ArrowUpRightIcon aria-hidden="true" size={15} />
         </span>
         <span className="text-xs text-muted-foreground">
           {productCode(link)}{destination.sponsored && ` · ${m.purchase_sponsored()}`}
         </span>
-      </span> : <ArrowUpRight aria-hidden="true" size={17} className="shrink-0" />}
+      </span> : <ArrowUpRightIcon aria-hidden="true" size={17} className="shrink-0" />}
     </Link>
     {older.length > 0 && <Collapsible.Root className="px-4 pb-3">
       <Collapsible.DefaultTrigger className="text-xs text-kumo-link">{m.purchase_older({ count: older.length })}</Collapsible.DefaultTrigger>
@@ -173,7 +173,7 @@ function StoreGroup({ group }: { group: Store }) {
         <img src={`/store-icons/${group.id}.png`} width={28} height={28} className="rounded-md bg-white object-contain" alt="" />
         <span className="flex-1 text-left text-sm font-semibold">{group.name}</span>
         <span className="text-xs text-muted-foreground">{m.purchase_links({ count: group.links.length })}</span>
-        <ChevronDown className="size-4 shrink-0" />
+        <CaretDownIcon className="size-4 shrink-0" />
       </Collapsible.Trigger>
       <Collapsible.Panel>
         <ul>{group.links.map(link => <StoreItem key={link.url} link={link} isDlsite={group.id === 'dlsite'} />)}</ul>

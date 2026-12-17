@@ -4,6 +4,7 @@ const limits = {
   open: [60, 300, 24],
   history: [60, 480, 90, 60],
   say: [30, 100, 24, 10],
+  danmaku: [30, 45, 12, 5],
   report: [60, 60, 12, 6],
   login: [300, 60, 8],
   verify: [60, 60, 8, 4],

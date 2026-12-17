@@ -89,13 +89,13 @@ export async function fetchGameVideoUrl(vndbId: string, throwOnFailure = false):
 /**
  * 获取 VNDB 数据
  */
-export async function fetchVndbData(gameName: string): Promise<VndbInfo | null> {
+export async function fetchVndbData(gameName: string, field: 'search' | 'id' = 'search'): Promise<VndbInfo | null> {
   try {
     const response = await fetch(`${getVndbApiBaseUrl()}/vn`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        filters: ['search', '=', gameName],
+        filters: [field, '=', gameName],
         fields:
           'id, title, alttitle, aliases, titles{lang, title, official, main}, description, image{url, sexual, violence}, screenshots{url, sexual, violence, votecount}, length_minutes, length_votes, rating, average, votecount, released, developers{id, name, original}, platforms, languages, olang, devstatus, tags{id, name, rating, spoiler, category}, relations{id, title, relation, relation_official}, extlinks{url, label, name}, va{note, character{id, name, original}, staff{id, name, original}}',
         results: 1,

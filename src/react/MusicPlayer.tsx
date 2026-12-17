@@ -1,7 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { minute } from './requestCache'
 import { m } from '@/paraglide/messages.js'
 import type { VndbInfo } from '@/types/vndb'
-import { X, AudioLines, ChevronDown, ListMusic, ListOrdered, LoaderCircle, Maximize2, MicVocal, Pause, Play, RefreshCw, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
-import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import {
+  ArrowsClockwiseIcon, CaretDownIcon, ListNumbersIcon, MicrophoneStageIcon, PauseIcon, PlayIcon,
+  PlaylistIcon, RepeatOnceIcon, ShuffleIcon, SkipBackIcon, SkipForwardIcon, SpeakerHighIcon,
+  SpeakerSlashIcon, SpinnerGapIcon, WaveformIcon, XIcon,
+} from '@phosphor-icons/react'
+import { createContext, type CSSProperties, type ReactNode, type Ref, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { findMusic, formatTime, loadTracks, matchesDuration, type Mode, nextIndex, playlistId, shortTitle, type Track } from './music'
 import { Artwork, Equalizer, Lyrics, MusicQueue, type Selection, type Source } from './MusicPanels'
 import './music.css'
@@ -26,7 +32,9 @@ function remember(key: string, value: string) {
   try { localStorage.setItem(key, value) } catch { /* 隐私模式仍可在当前页面播放。 */ }
 }
 
-export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOpen: boolean }) {
+// 音频对象和队列跟随布局，路由只挂载缩略入口或播放页。
+function usePlayback(ref: Ref<MusicHandle>, hidden: boolean) {
+  const client = useQueryClient()
   const [audio] = useState(() => {
     const element = new Audio()
     element.preload = 'none'
@@ -40,9 +48,6 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
   const [related, setRelated] = useState<Track[]>([])
   const [work, setWork] = useState('')
   const [source, setSource] = useState<Source>('default')
-  const [layout] = useState(() => window.matchMedia('(min-width: 800px), (min-width: 530px) and (max-height: 530px)'))
-  const [wide, setWide] = useState(layout.matches)
-  const [view, setView] = useState<View>('cover')
   const [mode, setMode] = useState<Mode>(() => {
     const value = stored(modeKey)
     return value === 'shuffle' || value === 'repeat' ? value : 'order'
@@ -50,17 +55,12 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
   const modeRef = useRef(mode)
   const [next, setNext] = useState<Selection | null>(null)
   const nextRef = useRef<(Selection & { tracks: Track[] }) | null>(null)
-  const [levelOpen, setLevelOpen] = useState(false)
   const lastVolume = useRef(volume || 0.55)
-  const dialog = useRef<HTMLDialogElement>(null)
   const [index, setIndex] = useState(0)
   const [status, setStatus] = useState<Status>('idle')
   const [position, setPosition] = useState(0)
   const [duration, setDuration] = useState(0)
   const [hint, setHint] = useState('')
-  const [open, setOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
-  const slot = useRef<HTMLDivElement>(null)
   const fallback = useRef<Track[]>([])
   const pending = useRef<AbortController | null>(null)
   const attempt = useRef(0)
@@ -72,36 +72,22 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
   const playlistMessage = playlistFailed ? m.music_no_tracks() : m.music_playlist_empty()
   const title = current?.title || (fetching ? m.music_default() : playlistMessage)
 
-  // 搜索区滚出视野时吸附到底部，原位置仍占位，避免页面跳动。
   useEffect(() => {
-    const anchor = slot.current
-    if (!anchor) { return }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry) { anchor.dataset.docked = String(entry.boundingClientRect.top < 72) }
-    }, { rootMargin: '-72px 0px 0px', threshold: 1 })
-    observer.observe(anchor)
-    return () => observer.disconnect()
-  }, [])
-
-  useEffect(() => {
-    if (!fetching) { return }
-    const request = new AbortController()
-    const timeout = window.setTimeout(() => request.abort(), 20000)
+    if (hidden || !fetching) { return }
     let disposed = false
-    void loadTracks('playlist', playlistId, request.signal)
-      .then(rows => {
-        if (request.signal.aborted) { return }
-        fallback.current = rows
-        setPlaylist(rows)
-        setPlaylistFailed(false)
-      })
-      .catch(() => { if (!disposed) { setPlaylistFailed(true) } })
-      .finally(() => {
-        window.clearTimeout(timeout)
-        if (!disposed) { setFetching(false) }
-      })
-    return () => { disposed = true; window.clearTimeout(timeout); request.abort() }
-  }, [fetching])
+    void client.fetchQuery({
+      queryKey: ['playlist', playlistId],
+      staleTime: playlist.length ? 5 * minute : 0,
+      queryFn: () => loadTracks('playlist', playlistId, AbortSignal.timeout(20_000)),
+    }).then(rows => {
+      if (disposed) { return }
+      fallback.current = rows
+      setPlaylist(rows)
+      setPlaylistFailed(false)
+    }).catch(() => { if (!disposed) { setPlaylistFailed(true) } })
+      .finally(() => { if (!disposed) { setFetching(false) } })
+    return () => { disposed = true }
+  }, [client, fetching, hidden, playlist.length])
 
   useEffect(() => {
     audio.volume = volume
@@ -130,33 +116,6 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
       audio.load()
     }
   }, [audio])
-
-  useEffect(() => {
-    if (panelOpen) { setOpen(false) }
-  }, [panelOpen])
-
-  useEffect(() => {
-    if (!open) { return }
-    const panel = dialog.current
-    panel?.showModal()
-    return () => panel?.close()
-  }, [open])
-
-  useEffect(() => {
-    if (!levelOpen) { return }
-    function outside(event: Event) {
-      if (!(event.target instanceof Element && event.target.closest('.music-level'))) { setLevelOpen(false) }
-    }
-    function closeVolume(event: KeyboardEvent) {
-      if (event.key === 'Escape') { event.preventDefault(); setLevelOpen(false) }
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', closeVolume)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', closeVolume)
-    }
-  }, [levelOpen])
 
   useEffect(() => {
     if (!hint || pending.current) { return }
@@ -254,7 +213,6 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
           // 放弃这次播放，避免后续媒体错误覆盖浏览器要求用户点击的提示。
           attempt.current++
           audio.onerror = null
-          setCollapsed(false)
           setStatus('blocked')
         } else if (error.name !== 'AbortError') { failed() }
       })
@@ -345,6 +303,74 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
     setPosition(audio.currentTime)
   }
 
+  const progress = duration ? position / duration : 0
+  function select(item: Selection) {
+    cancel()
+    if (item.source === next?.source && item.index === next.index) { prioritize(null) }
+    play(item.source === 'default' ? playlist : related, item.index, item.source)
+  }
+  function changeFollow(on: boolean) {
+    if (!on) { cancel() }
+    setFollow(on)
+    remember(autoKey, on ? 'on' : 'off')
+  }
+
+  return {
+    current, title, playing, progress, position, duration, volume, source, work, index, mode, next, follow,
+    playlist, playlistMessage, related, fetching, active, status, hint, queueLength: audioQueue.length,
+    step, toggle, changeMode, adjust, seek, prioritize, select, changeFollow,
+    retry: () => setFetching(true), mute: () => adjust(volume ? 0 : lastVolume.current),
+  }
+}
+
+const MusicContext = createContext<ReturnType<typeof usePlayback> | null>(null)
+
+export function MusicProvider({ ref, hidden, children }: { ref: Ref<MusicHandle>; hidden: boolean; children: ReactNode }) {
+  const player = usePlayback(ref, hidden)
+  return <MusicContext value={player}>{children}</MusicContext>
+}
+
+function useMusic() {
+  const player = useContext(MusicContext)
+  if (!player) { throw new Error('Missing MusicProvider') }
+  return player
+}
+
+export function MusicDock({ onOpen }: { onOpen: () => void }) {
+  const { current, title, playing, progress } = useMusic()
+  return <div className="media-dock sg-music" data-playing={playing}>
+    <button type="button" className="music-expand" aria-label={m.music_open()} title={`${m.music_open()} · ${title}`} onClick={onOpen}>
+      <span className="music-ring" style={rangeStyle(progress)} />
+      <Artwork track={current} /><span className="music-dot">{playing ? <Equalizer /> : <WaveformIcon size={13} />}</span>
+    </button>
+  </div>
+}
+
+export function MusicStage({ onBack }: { onBack: () => void }) {
+  const { current, title, playing, progress, position, duration, volume, source, work, index, mode, next, follow,
+    playlist, playlistMessage, related, fetching, active, status, hint, queueLength, step, toggle, changeMode,
+    adjust, seek, prioritize, select, changeFollow, retry, mute } = useMusic()
+  const [levelOpen, setLevelOpen] = useState(false)
+  const [layout] = useState(() => window.matchMedia('(min-width: 1080px), (min-width: 530px) and (max-height: 530px)'))
+  const [wide, setWide] = useState(layout.matches)
+  const [view, setView] = useState<View>(() => layout.matches ? 'queue' : 'cover')
+
+  useEffect(() => {
+    if (!levelOpen) { return }
+    function outside(event: Event) {
+      if (!(event.target instanceof Element && event.target.closest('.music-level'))) { setLevelOpen(false) }
+    }
+    function closeVolume(event: KeyboardEvent) {
+      if (event.key === 'Escape') { event.preventDefault(); setLevelOpen(false) }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', closeVolume)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', closeVolume)
+    }
+  }, [levelOpen])
+
   useEffect(() => {
     function resize() {
       setWide(layout.matches)
@@ -354,29 +380,15 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
     return () => layout.removeEventListener('change', resize)
   }, [layout])
 
-  function expand(target: View) {
-    setView(target === 'cover' && wide ? 'queue' : target)
-    setLevelOpen(false)
-    setOpen(true)
-  }
-
-  function close() {
-    setLevelOpen(false)
-    setOpen(false)
-  }
-
   const coverLabel = view === 'cover' ? m.music_lyrics() : !wide ? m.music_cover()
     : view === 'lyrics' ? m.music_queue() : m.music_lyrics()
   const playLabel = !current && !fetching ? m.music_retry() : active ? m.music_pause() : m.music_play()
-  const retryTrack = status === 'blocked' || status === 'error' || (!current && !fetching)
-  const trackAction = retryTrack ? playLabel : m.music_full()
   const notice = hint || (status === 'blocked' ? (source === 'related' ? m.music_blocked() : m.music_start())
     : status === 'error' ? m.music_stalled() : '')
   const context = source === 'related' ? m.music_matched({ query: work }) : m.music_default()
   const subtitle = notice || (source === 'related' ? context : current?.artist) || (fetching ? m.loading() : m.music_retry())
   const modeLabel = mode === 'order' ? m.music_order() : mode === 'shuffle' ? m.music_shuffle() : m.music_repeat()
-  const ModeIcon = mode === 'order' ? ListOrdered : mode === 'shuffle' ? Shuffle : Repeat1
-  const progress = duration ? position / duration : 0
+  const ModeIcon = mode === 'order' ? ListNumbersIcon : mode === 'shuffle' ? ShuffleIcon : RepeatOnceIcon
   const displayTitle = current ? shortTitle(current) : title
   const disabled = !current && fetching
   const volumeLabel = volume ? m.music_mute() : m.music_unmute()
@@ -384,126 +396,80 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
   const seekBar = <input type="range" aria-label={m.music_seek()} value={Math.min(position, duration)}
     aria-valuetext={formatTime(position)} min={0} max={duration || 1} step="0.1" style={rangeStyle(progress)} disabled={!duration}
     onChange={event => seek(event.currentTarget.valueAsNumber)} />
-  const volumeIcon = volume > 0 ? <Volume2 size={18} /> : <VolumeX size={18} />
+  const volumeIcon = volume > 0 ? <SpeakerHighIcon size={18} /> : <SpeakerSlashIcon size={18} />
   const level = <div className="music-level">
     <button type="button" className="music-volume-button" title={m.music_volume()} aria-label={m.music_volume()}
       aria-expanded={levelOpen} onClick={() => setLevelOpen(!levelOpen)}>{volumeIcon}</button>
     <div className="music-volume" data-open={levelOpen}>
-      <button type="button" title={volumeLabel} aria-label={volumeLabel} onClick={() => adjust(volume ? 0 : lastVolume.current)}>{volumeIcon}</button>
+      <button type="button" title={volumeLabel} aria-label={volumeLabel} onClick={mute}>{volumeIcon}</button>
       <input type="range" step="0.01" min={0} max={1} value={volume} aria-label={m.music_volume()}
         style={rangeStyle(volume)} onChange={event => adjust(event.currentTarget.valueAsNumber)} />
       <span>{Math.round(volume * 100)}%</span>
     </div>
   </div>
 
-  function transport(large: boolean) {
-    const size = large ? 24 : 16
-    return <>
-      <button type="button" className="music-prev" disabled={!current} aria-label={m.music_prev()} title={m.music_prev()}
-        onClick={() => step(-1)}><SkipBack size={size} fill="currentColor" /></button>
-      <button type="button" className="music-play" disabled={disabled} aria-label={playLabel} title={playLabel} onClick={toggle}>
-        {!large && <span className="music-ring" style={rangeStyle(progress)} />}
-        <span>{status === 'loading' || disabled ? <LoaderCircle className="animate-spin" size={size + 3} /> : !current ? <RefreshCw size={size} /> : active
-          ? <Pause size={size + 1} fill="currentColor" /> : <Play size={size + 1} fill="currentColor" />}</span>
-      </button>
-      <button type="button" className="music-next" disabled={!current} aria-label={m.music_next()} title={m.music_next()}
-        onClick={() => step(1)}><SkipForward size={size} fill="currentColor" /></button>
-    </>
-  }
-
-  return <div className="music-slot" ref={slot}>
-    <div className="sg-music" data-mini={collapsed} data-playing={playing}>
-      {collapsed ? <button type="button" className="music-expand" aria-label={m.music_open()} title={title}
-        onClick={() => setCollapsed(false)}>
-        <span className="music-ring" style={rangeStyle(progress)} />
-        <Artwork track={current} /><span className="music-dot"><AudioLines size={13} /></span>
-      </button> : <section className="music-bar" data-empty={!current || undefined} aria-label={m.music_player()}>
-        <button type="button" className="music-track" aria-haspopup={retryTrack ? undefined : 'dialog'}
-          aria-label={current ? `${trackAction} · ${title} · ${subtitle}` : `${trackAction} · ${title}`} title={`${title} · ${trackAction}`}
-          onClick={() => { if (retryTrack) { toggle() } else { expand('cover') } }}>
-          <span className="music-art"><Artwork track={current} /><span>{retryTrack ? <RefreshCw size={16} /> : <Maximize2 size={16} />}</span></span>
-          <span className="music-copy">
-            <strong>{displayTitle}</strong>
-            <small aria-live="polite" data-notice={Boolean(notice)}>{playing && <Equalizer />}{subtitle}</small>
-          </span>
+  return <section className="sg-music music-stage" data-playing={playing} data-view={view} aria-label={m.music_player()}>
+    <h1 className="sr-only">{m.music_player()}</h1>
+    <div className="music-halo" aria-hidden="true"><Artwork track={current} /></div>
+    <header className="music-head">
+      <button type="button" aria-label={m.music_collapse()} onClick={onBack}><CaretDownIcon size={22} /></button>
+      <span className="music-brand"><WaveformIcon size={18} />{m.music_now()}</span>
+      {level}
+    </header>
+    <div className="music-board">
+      <div className="music-identity">
+        <button type="button" className="music-cover" title={coverLabel}
+          aria-label={coverLabel} onClick={() => {
+            if (!wide) { setView(view === 'cover' ? 'lyrics' : 'cover') }
+            else { setView(view === 'lyrics' ? 'queue' : 'lyrics') }
+          }}>
+          <Artwork track={current} />
         </button>
-        <div className="music-transport">{transport(false)}</div>
-        {!open && level}
-        <button type="button" className="music-mic" onClick={() => expand('lyrics')} aria-label={m.music_lyrics()} title={m.music_lyrics()}><MicVocal size={17} /></button>
-        <button type="button" className="music-list-button" onClick={() => expand('queue')} aria-haspopup="dialog"
-          aria-label={m.music_queue()} title={m.music_queue()}><ListMusic size={20} /></button>
-        <button type="button" className="music-collapse" title={m.music_collapse()} aria-label={m.music_collapse()}
-          onClick={() => { setLevelOpen(false); setCollapsed(true) }}><ChevronDown size={17} /></button>
-        <div className="music-scrub">{seekBar}</div>
-      </section>}
-      <dialog ref={dialog} className="music-stage" data-view={view} aria-label={m.music_player()}
-        onCancel={event => { event.preventDefault(); close() }}>
-        {open && <>
-          <div className="music-halo" aria-hidden="true"><Artwork track={current} /></div>
-          <header className="music-head">
-            <button type="button" aria-label={m.music_collapse()} onClick={close}><ChevronDown size={22} /></button>
-            <span className="music-brand"><AudioLines size={18} />{m.music_now()}</span>
-            {level}
-          </header>
-          <div className="music-board">
-            <div className="music-identity">
-              <button type="button" className="music-cover" title={coverLabel}
-                aria-label={coverLabel} onClick={() => {
-                  if (!wide) { setView(view === 'cover' ? 'lyrics' : 'cover') }
-                  else { setView(view === 'lyrics' ? 'queue' : 'lyrics') }
-                }}>
-                <Artwork track={current} />
-              </button>
-              <div className="music-info">
-                <small>{playing && <Equalizer />}{context}</small>
-                <h2 title={title}>{displayTitle}</h2>
-                <p>{notice || current?.artist || subtitle}</p>
-              </div>
-            </div>
-            <div className="music-views">
-              <div className="music-tabs">
-                <button type="button" className="music-album-tab" aria-pressed={view === 'cover'} onClick={() => setView('cover')}>{m.music_cover()}</button>
-                <button type="button" aria-pressed={view === 'lyrics'} onClick={() => setView('lyrics')}><MicVocal size={16} />{m.music_lyrics()}</button>
-                <button type="button" aria-pressed={view === 'queue'} onClick={() => setView('queue')}><ListMusic size={17} /><span className="music-wide-label">{m.music_queue()}</span><span className="music-narrow-label">{m.music_list()}</span></button>
-              </div>
-              <div className="music-pane">
-                {view === 'cover' ? null : view === 'lyrics' ? <Lyrics key={current?.id} track={current} position={position} duration={duration} seek={seek} /> :
-                  <MusicQueue key={`${source}:${work}`} resumePlaylist={mode === 'order'} playlist={playlist} playlistMessage={playlistMessage} related={related} fetching={fetching} playing={playing} work={work}
-                    current={{ source, index }} next={next} follow={follow} onNext={prioritize} onRetry={() => setFetching(true)}
-                    onFollow={on => {
-                      if (!on) { cancel() }
-                      setFollow(on)
-                      remember(autoKey, on ? 'on' : 'off')
-                    }}
-                    onSelect={item => {
-                      cancel()
-                      if (item.source === next?.source && item.index === next.index) { prioritize(null) }
-                      play(item.source === 'default' ? playlist : related, item.index, item.source)
-                    }} />}
-              </div>
-            </div>
-            <div className="music-deck">
-              <div className="music-timeline">
-                {seekBar}
-                <div><span>{formatTime(position)}</span><span>{duration ? formatTime(duration) : '–:––'}</span></div>
-              </div>
-              <div className="music-controls">
-                <button type="button" className="music-mode" aria-label={modeLabel} title={modeLabel} onClick={changeMode}><ModeIcon size={21} /></button>
-                {transport(true)}
-                <button type="button" className="music-view-toggle" aria-label={view === 'queue' ? m.music_lyrics() : m.music_queue()}
-                  onClick={() => setView(view === 'queue' ? 'lyrics' : 'queue')}>
-                  {view === 'queue' ? <MicVocal size={21} /> : <ListMusic size={23} />}
-                </button>
-              </div>
-              <div className="music-order" aria-live="polite">{queued
-                ? <button type="button" title={m.music_remove_next()} onClick={() => prioritize(null)}>
-                    <span>{m.music_up_next()} · {shortTitle(queued)}</span><X size={13} />
-                  </button>
-                : `${modeLabel}  ·  ${audioQueue.length ? index + 1 : 0} / ${audioQueue.length}`}</div>
-            </div>
-          </div>
-        </>}
-      </dialog>
+        <div className="music-info">
+          <small>{playing && <Equalizer />}{context}</small>
+          <h2 title={title}>{displayTitle}</h2>
+          <p>{notice || current?.artist || subtitle}</p>
+        </div>
+      </div>
+      <div className="music-views">
+        <div className="music-tabs">
+          <button type="button" className="music-album-tab" aria-pressed={view === 'cover'} onClick={() => setView('cover')}>{m.music_cover()}</button>
+          <button type="button" aria-pressed={view === 'lyrics'} onClick={() => setView('lyrics')}><MicrophoneStageIcon size={16} />{m.music_lyrics()}</button>
+          <button type="button" aria-pressed={view === 'queue'} onClick={() => setView('queue')}><PlaylistIcon size={17} /><span className="music-wide-label">{m.music_queue()}</span><span className="music-narrow-label">{m.music_list()}</span></button>
+        </div>
+        <div className="music-pane">
+          {view === 'cover' ? null : view === 'lyrics' ? <Lyrics key={current?.id} track={current} position={position} duration={duration} seek={seek} /> :
+            <MusicQueue key={`${source}:${work}`} resumePlaylist={mode === 'order'} playlist={playlist} playlistMessage={playlistMessage} related={related} fetching={fetching} playing={playing} work={work}
+              current={{ source, index }} next={next} follow={follow} onNext={prioritize} onRetry={retry}
+              onFollow={changeFollow} onSelect={select} />}
+        </div>
+      </div>
+      <div className="music-deck">
+        <div className="music-timeline">
+          {seekBar}
+          <div><span>{formatTime(position)}</span><span>{duration ? formatTime(duration) : '–:––'}</span></div>
+        </div>
+        <div className="music-controls">
+          <button type="button" className="music-mode" aria-label={modeLabel} title={modeLabel} onClick={changeMode}><ModeIcon size={21} /></button>
+          <button type="button" className="music-prev" disabled={!current} aria-label={m.music_prev()} title={m.music_prev()}
+            onClick={() => step(-1)}><SkipBackIcon size={24} weight="fill" /></button>
+          <button type="button" className="music-play" disabled={disabled} aria-label={playLabel} title={playLabel} onClick={toggle}>
+            <span>{status === 'loading' || disabled ? <SpinnerGapIcon className="animate-spin" size={27} /> : !current ? <ArrowsClockwiseIcon size={24} /> : active
+              ? <PauseIcon size={25} weight="fill" /> : <PlayIcon size={25} weight="fill" />}</span>
+          </button>
+          <button type="button" className="music-next" disabled={!current} aria-label={m.music_next()} title={m.music_next()}
+            onClick={() => step(1)}><SkipForwardIcon size={24} weight="fill" /></button>
+          <button type="button" className="music-view-toggle" aria-label={view === 'queue' ? m.music_lyrics() : m.music_queue()}
+            onClick={() => setView(view === 'queue' ? 'lyrics' : 'queue')}>
+            {view === 'queue' ? <MicrophoneStageIcon size={21} /> : <PlaylistIcon size={23} />}
+          </button>
+        </div>
+        <div className="music-order" aria-live="polite">{queued
+          ? <button type="button" title={m.music_remove_next()} onClick={() => prioritize(null)}>
+              <span>{m.music_up_next()} · {shortTitle(queued)}</span><XIcon size={13} />
+            </button>
+          : `${modeLabel}  ·  ${queueLength ? index + 1 : 0} / ${queueLength}`}</div>
+      </div>
     </div>
-  </div>
+  </section>
 }

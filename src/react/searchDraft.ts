@@ -1,14 +1,14 @@
-import type { SearchRequest } from './searchSession'
+import type { SearchMode, SearchRequest } from './searchSession'
 
 const storageKey = 'searchgal_search_draft'
 
-export function readSearchDraft(): SearchRequest | null {
+export function readSearchDraft(mode: SearchMode): SearchRequest | null {
   try {
-    const stored = sessionStorage.getItem(storageKey)
+    const stored = sessionStorage.getItem(`${storageKey}:${mode}`) ?? sessionStorage.getItem(storageKey)
     if (!stored) { return null }
     const draft: Partial<SearchRequest> | null = JSON.parse(stored)
     if (typeof draft?.query === 'string' && typeof draft.api === 'string'
-      && (draft.mode === 'game' || draft.mode === 'patch')) {
+      && draft.mode === mode) {
       return { query: draft.query, api: draft.api, mode: draft.mode }
     }
   } catch {
@@ -19,7 +19,7 @@ export function readSearchDraft(): SearchRequest | null {
 
 export function saveSearchDraft(draft: SearchRequest) {
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify(draft))
+    sessionStorage.setItem(`${storageKey}:${draft.mode}`, JSON.stringify(draft))
   } catch {
     // 搜索仍可使用当前页面的状态。
   }

@@ -1,26 +1,26 @@
-import type { VndbInfo } from '@/types/vndb'
+import { queryOptions } from '@tanstack/react-query'
 import { getVndbApiBaseUrl, getVndbImageProxyUrl } from '@/api/config'
 import { fetchVndbData } from '@/api/vndb'
-import { createRequestCache } from './requestCache'
+import { queryClient } from './requestCache'
 
-const works = createRequestCache<VndbInfo | null>()
-
-export function lookupWork(query: string) {
-  const key = JSON.stringify([getVndbApiBaseUrl(), getVndbImageProxyUrl(), query.trim().toLowerCase()])
-  return works.load(key, () => fetchVndbData(query), Boolean)
+export function workQuery(value: string, field: 'search' | 'id') {
+  return queryOptions({
+    queryKey: ['vndb', getVndbApiBaseUrl(), getVndbImageProxyUrl(), field, value.trim().toLowerCase()],
+    queryFn: async () => {
+      const work = await fetchVndbData(value, field)
+      if (!work || (field === 'id' && work.id !== value)) { throw new Error('VNDB lookup failed') }
+      return work
+    },
+  })
 }
 
-const panelKey = 'searchgal_open_work'
-
-export function wasWorkOpen(work: VndbInfo) {
-  try { return sessionStorage.getItem(panelKey) === (work.id ?? work.mainName) } catch { return false }
-}
-
-export function rememberWorkPanel(work: VndbInfo | null) {
-  try {
-    if (work) { sessionStorage.setItem(panelKey, work.id ?? work.mainName) }
-    else { sessionStorage.removeItem(panelKey) }
-  } catch {
-    // 禁用会话存储时仍可正常开关面板。
+export async function lookupWork(query: string) {
+  const options = workQuery(query, 'search')
+  const work = await queryClient.fetchQuery(options)
+  // 搜索期间用户可能切换数据源，按发起请求时的配置填充详情缓存。
+  if (work.id) {
+    const [, base, proxy] = options.queryKey
+    queryClient.setQueryData(['vndb', base, proxy, 'id', work.id], work)
   }
+  return work
 }

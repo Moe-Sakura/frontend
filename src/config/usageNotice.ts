@@ -13,23 +13,16 @@ import { m } from '@/paraglide/messages.js'
  * 配色一律走 theme-* / 语义色工具类，不写死十六进制，用户换主题色时跟随。
  */
 
-import type { LucideIcon } from 'lucide-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import {
-  Star,
-  AlertTriangle,
-  Heart,
-  Search,
-  Lightbulb,
-  ShieldAlert,
-  ShieldCheck,
-  Wrench,
-  BookOpen,
-} from 'lucide-react'
+  BookOpenIcon, HeartIcon, LightbulbIcon, MagnifyingGlassIcon, ShieldCheckIcon, ShieldWarningIcon, StarIcon,
+  WarningIcon, WrenchIcon,
+} from '@phosphor-icons/react'
 
 /** 强调卡片（顶部提示 + 底部「支持我们」共用同一套结构） */
 export interface UsageCallout {
   key: string
-  icon: LucideIcon
+  icon: PhosphorIcon
   /** 正文，含排版用的行内标签，详见文件头 */
   html: () => string
 }
@@ -37,7 +30,7 @@ export interface UsageCallout {
 /** 说明列表的单条 */
 export interface UsageTip {
   key: string
-  icon: LucideIcon
+  icon: PhosphorIcon
   /** 仅配色，尺寸与对齐由模板统一给 */
   iconClass: string
   html: () => string
@@ -47,12 +40,12 @@ export interface UsageTip {
 export const USAGE_CALLOUTS: readonly UsageCallout[] = [
   {
     key: 'domain',
-    icon: Star,
+    icon: StarIcon,
     html: m.notice_domain,
   },
   {
     key: 'api-backend',
-    icon: AlertTriangle,
+    icon: WarningIcon,
     html: m.notice_api_backend,
   },
 ] as const
@@ -61,7 +54,7 @@ export const USAGE_CALLOUTS: readonly UsageCallout[] = [
 export const USAGE_FOOTER_CALLOUTS: readonly UsageCallout[] = [
   {
     key: 'support',
-    icon: Star,
+    icon: StarIcon,
     html: m.notice_support,
   },
 ] as const
@@ -69,43 +62,43 @@ export const USAGE_FOOTER_CALLOUTS: readonly UsageCallout[] = [
 export const USAGE_TIPS: readonly UsageTip[] = [
   {
     key: 'love',
-    icon: Heart,
+    icon: HeartIcon,
     iconClass: 'text-theme-primary',
     html: m.notice_love,
   },
   {
     key: 'aggregator',
-    icon: Search,
+    icon: MagnifyingGlassIcon,
     iconClass: 'text-cyan-500',
     html: m.notice_aggregator,
   },
   {
     key: 'keyword',
-    icon: Lightbulb,
+    icon: LightbulbIcon,
     iconClass: 'text-yellow-500',
     html: m.notice_keyword,
   },
   {
     key: 'no-abuse',
-    icon: ShieldAlert,
+    icon: ShieldWarningIcon,
     iconClass: 'text-red-500',
     html: m.notice_no_abuse,
   },
   {
     key: 'site-down',
-    icon: Wrench,
+    icon: WrenchIcon,
     iconClass: 'text-slate-500',
     html: m.notice_site_down,
   },
   {
     key: 'adblock',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     iconClass: 'text-green-500',
     html: m.notice_adblock,
   },
   {
     key: 'vndb',
-    icon: BookOpen,
+    icon: BookOpenIcon,
     iconClass: 'text-indigo-500',
     html: m.notice_vndb,
   },

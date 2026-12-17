@@ -3,7 +3,7 @@ import { Loader } from '@cloudflare/kumo/components/loader'
 import { Button } from '@cloudflare/kumo/components/button'
 import { m } from '@/paraglide/messages.js'
 import { japaneseTextLang } from '@/utils/textLang'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
 import { Dialog } from './ui/dialog'
@@ -58,8 +58,8 @@ export function VndbGallery({ images, index, onIndexChange, animations, onClose 
       </Button>
       <p lang={japaneseTextLang(item.caption)} className="pointer-events-none absolute bottom-4 max-w-[80%] rounded-lg bg-black/60 px-4 py-2 text-center text-sm">{item.caption}</p>
       {images.length > 1 && <>
-        <Button type="button" variant="ghost" shape="square" size="lg" aria-label={m.work_previous_image()} className={`${arrowClass} left-2`} onClick={() => { onIndexChange((index + images.length - 1) % images.length) }}><ChevronLeft className="size-7" /></Button>
-        <Button type="button" variant="ghost" shape="square" size="lg" aria-label={m.work_next_image()} className={`${arrowClass} right-2`} onClick={() => { onIndexChange((index + 1) % images.length) }}><ChevronRight className="size-7" /></Button>
+        <Button type="button" variant="ghost" shape="square" size="lg" aria-label={m.work_previous_image()} className={`${arrowClass} left-2`} onClick={() => { onIndexChange((index + images.length - 1) % images.length) }}><CaretLeftIcon className="size-7" /></Button>
+        <Button type="button" variant="ghost" shape="square" size="lg" aria-label={m.work_next_image()} className={`${arrowClass} right-2`} onClick={() => { onIndexChange((index + 1) % images.length) }}><CaretRightIcon className="size-7" /></Button>
       </>}
     </div>
   </Dialog>

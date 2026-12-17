@@ -39,8 +39,8 @@ export function saveSearchState(state: Omit<SearchState, 'version' | 'timestamp'
       timestamp: Date.now(),
       ...state,
     }
-    
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave))
+
+    localStorage.setItem(`${STORAGE_KEY}:${state.searchMode}`, JSON.stringify(stateToSave))
   } catch {
     // localStorage 可能已满或被禁用，静默处理
   }
@@ -49,30 +49,18 @@ export function saveSearchState(state: Omit<SearchState, 'version' | 'timestamp'
 /**
  * 从 localStorage 恢复搜索状态
  */
-export function loadSearchState(): SearchState | null {
+export function loadSearchState(mode: SearchState['searchMode']): SearchState | null {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (!stored) {return null}
-    
+    // 旧版共用一个键，只允许匹配的模式读取，避免首次切换串到另一页。
+    const stored = localStorage.getItem(`${STORAGE_KEY}:${mode}`) ?? localStorage.getItem(STORAGE_KEY)
+    if (!stored) { return null }
     const state: SearchState = JSON.parse(stored)
-    
-    // 检查版本
-    if (state.version !== STORAGE_VERSION) {
-      localStorage.removeItem(STORAGE_KEY)
-      return null
-    }
-    
-    // 检查是否过期（7天）
-    const MAX_AGE = 7 * 24 * 60 * 60 * 1000
-    if (Date.now() - state.timestamp > MAX_AGE) {
-      localStorage.removeItem(STORAGE_KEY)
-      return null
-    }
-
+    if (state.version !== STORAGE_VERSION || state.searchMode !== mode
+      || !Number.isFinite(state.timestamp) || Date.now() - state.timestamp > 7 * 24 * 60 * 60 * 1000
+      || typeof state.searchQuery !== 'string' || typeof state.customApi !== 'string'
+      || !Array.isArray(state.platformResults)) { return null }
     return state
   } catch {
-    // 解析失败，清除无效数据
-    localStorage.removeItem(STORAGE_KEY)
     return null
   }
 }
@@ -82,7 +70,9 @@ export function loadSearchState(): SearchState | null {
  */
 export function clearSearchState(): void {
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    for (const key of [STORAGE_KEY, `${STORAGE_KEY}:game`, `${STORAGE_KEY}:patch`]) {
+      localStorage.removeItem(key)
+    }
   } catch {
     // 静默处理
   }

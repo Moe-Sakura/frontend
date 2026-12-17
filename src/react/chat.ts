@@ -41,7 +41,7 @@ type Command = { type: 'say'; name: string; text: string } | { type: 'older' | '
 
 // 与昵称和公开显示的临时编号分开。存储被禁用时只在当前页面复用。
 let fallback: string | undefined
-function guestKey() {
+export function guestKey() {
   const name = 'sg:chat-guest'
   try {
     const saved = localStorage.getItem(name)

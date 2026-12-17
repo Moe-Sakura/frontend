@@ -1,9 +1,10 @@
-import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Link as KumoLink } from '@cloudflare/kumo/components/link'
 import { m } from '@/paraglide/messages.js'
-import { Activity, Eye, MessagesSquare, Users, Wifi, WifiOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { watchPresence } from './presence'
+import { EyeIcon, MagnifyingGlassIcon, PulseIcon, UsersIcon, WifiHighIcon, WifiSlashIcon } from '@phosphor-icons/react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { getLocale } from '@/paraglide/runtime.js'
+import { type LiveStats, watchPresence } from './presence'
+import type { SearchMode } from './searchSession'
 
 export const statusUrl = 'https://status.searchgal.top'
 type Counts = { site_pv: number; site_uv: number }
@@ -23,18 +24,33 @@ function countVisit() {
   return visits
 }
 
-export function StatsCorner({ onChat }: { onChat: () => void }) {
+type SiteStats = { latency?: number | null; live: LiveStats | null; counts: Counts | null }
+const StatsContext = createContext<SiteStats>({ live: null, counts: null })
+const RecordContext = createContext<(mode: SearchMode) => void>(() => {})
+
+export function useRecordSearch() {
+  return useContext(RecordContext)
+}
+
+// 桌面侧栏和移动搜索页共用连接与访问计数，切换布局不重复上报。
+export function StatsProvider({ children }: { children: ReactNode }) {
   const [latency, setLatency] = useState<number | null>()
-  const [online, setOnline] = useState<number | null>(null)
+  const [live, setLive] = useState<LiveStats | null>(null)
+  const presence = useRef<ReturnType<typeof watchPresence> | null>(null)
+  const record = useCallback((mode: SearchMode) => presence.current?.record(mode), [])
   const [counts, setCounts] = useState<Counts | null>(null)
 
-  useEffect(() => watchPresence(setOnline), [])
+  useEffect(() => {
+    const connection = watchPresence(setLive)
+    presence.current = connection
+    return () => { presence.current = null; connection.dispose() }
+  }, [])
 
   useEffect(() => {
     let active = true
     function check() {
       const start = performance.now()
-      void fetch(statusUrl, { method: 'HEAD', mode: 'no-cors', signal: AbortSignal.timeout(5000) })
+      void fetch(statusUrl, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(5000) })
         .then(() => { if (active) { setLatency(Math.round(performance.now() - start)) } })
         .catch(() => { if (active) { setLatency(null) } })
     }
@@ -44,29 +60,52 @@ export function StatsCorner({ onChat }: { onChat: () => void }) {
     return () => { active = false; clearInterval(timer) }
   }, [])
 
-  const Icon = latency === undefined ? Activity : latency === null ? WifiOff : Wifi
-  const statusClass = latency === undefined ? 'text-gray-500' : latency === null ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'
+  const stats = useMemo(() => ({ latency, live, counts }), [latency, live, counts])
+  return <RecordContext value={record}><StatsContext value={stats}>{children}</StatsContext></RecordContext>
+}
+
+export function SearchStats({ mode, sidebar = false }: { mode: SearchMode; sidebar?: boolean }) {
+  const { latency, live, counts } = useContext(StatsContext)
+  const online = live?.online ?? null
+  const searches = live?.[mode] ?? '—'
+  const searchLabel = mode === 'game' ? m.stats_game_searches() : m.stats_patch_searches()
+  const searchNumber = typeof searches === 'number' && searches >= (sidebar ? 100000 : 10000000)
+    ? new Intl.NumberFormat(getLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(searches)
+    : searches
+  const views = counts?.site_pv
+  const visitors = counts?.site_uv
+  const delay = latency === undefined ? '…' : latency ?? '—'
+  const statusLabel = `${m.stats_latency()} ${delay}${typeof latency === 'number' ? 'ms' : ''} · ${m.service_status()}`
+  const Icon = latency === undefined ? PulseIcon : latency === null ? WifiSlashIcon : WifiHighIcon
   return (
-    <>
-      <div className="service-status">
-        <KumoLink variant="plain" className={`status-link flex items-center gap-1.5 px-2 py-2 ${statusClass}`} aria-label={m.service_status()} target="_blank" rel="noopener noreferrer" href={statusUrl}>
-          <Icon size={16} /><span className="text-sm font-medium tabular-nums">{latency === undefined ? '...' : latency === null ? '--' : `${latency}ms`}</span>
-        </KumoLink>
+    <div className="search-stats">
+      <KumoLink variant="plain" className="status-link" href={statusUrl} target="_blank" rel="noopener noreferrer"
+        title={statusLabel} aria-label={statusLabel}>
+        <Icon size={15} aria-hidden="true" className={latency === null ? 'text-kumo-danger' : latency === undefined ? '' : 'text-kumo-success'} />
+        {sidebar && <span>{m.stats_network()}</span>}
+        <strong>{delay}{sidebar && typeof latency === 'number' && ' ms'}</strong>
+      </KumoLink>
+      <div className="online-count" title={online === null ? m.stats_online() : m.online_visitors({ count: online })}>
+        <span className="online-dot" data-connected={online !== null} aria-hidden="true" />
+        <span className={sidebar ? undefined : 'sr-only'}>{m.stats_online()}</span>
+        <strong>{sidebar && online !== null ? m.stats_people({ count: online }) : online ?? '—'}</strong>
       </div>
-      <LayerCard className="stats-card fixed bottom-4 left-4 z-floating flex flex-col gap-2 px-4 py-3">
-        <button type="button" className="online-count" data-panel-trigger="chat" aria-haspopup="dialog" onClick={onChat}
-          title={m.chat_title()} data-online={online !== null}
-          aria-label={online === null ? m.chat_title() : `${m.online_visitors({ count: online })} · ${m.chat_title()}`}>
-          <span>{online === null ? m.chat_title() : m.online_visitors({ count: online })}</span>
-          <MessagesSquare size={16} aria-hidden="true" />
-        </button>
-        {counts && <>
-          <hr className="border-border" />
-          <div className="flex items-center gap-2"><Eye size={16} className="text-theme-primary" /><span className="sr-only">{m.page_views()}</span>{counts.site_pv}</div>
-          <hr className="border-border" />
-          <div className="flex items-center gap-2"><Users size={16} className="text-theme-primary" /><span className="sr-only">{m.unique_visits()}</span>{counts.site_uv}</div>
-        </>}
-      </LayerCard>
-    </>
+      <div className="search-count" title={`${searchLabel} · ${searches}`}>
+        <MagnifyingGlassIcon size={15} aria-hidden="true" />
+        {sidebar && <span aria-hidden="true">{m.search()}</span>}
+        <span className="sr-only">{searchLabel} {searches}</span>
+        <strong aria-hidden="true">{sidebar && searches !== '—' ? m.stats_view_count({ count: searchNumber }) : searchNumber}</strong>
+      </div>
+      <div className="view-count" title={m.page_views()}>
+        <EyeIcon size={15} aria-hidden="true" />
+        {sidebar ? <span>{m.stats_views()}</span> : <span className="sr-only">{m.page_views()}</span>}
+        <strong>{sidebar && views != null ? m.stats_view_count({ count: views }) : views ?? '—'}</strong>
+      </div>
+      <div className="visitor-count" title={m.unique_visits()}>
+        <UsersIcon size={15} aria-hidden="true" />
+        {sidebar ? <span>{m.stats_visitors()}</span> : <span className="sr-only">{m.unique_visits()}</span>}
+        <strong>{sidebar && visitors != null ? m.stats_people({ count: visitors }) : visitors ?? '—'}</strong>
+      </div>
+    </div>
   )
 }

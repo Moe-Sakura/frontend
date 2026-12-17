@@ -8,27 +8,26 @@ import { m } from '@/paraglide/messages.js'
 import { getLocale } from '@/paraglide/runtime.js'
 import { fetchGameVideoUrl, fetchVndbCharacters, fetchVndbQuotes } from '@/api/vndb'
 import { getAiTranslateApiUrl, getAiTranslateModel, getVideoParseApiUrl, getVndbApiBaseUrl, getVndbImageProxyUrl } from '@/api/config'
-import { createRequestCache } from './requestCache'
+import { skipToken, useQuery } from '@tanstack/react-query'
+import { hour } from './requestCache'
 import { translateAllContent } from '@/api/translate'
 import { japaneseTextLang } from '@/utils/textLang'
 import { formatDate, formatDevStatus, formatPlatform, formatRelation, getDevStatusColor, getTagCategoryClass, renderDescription } from '@/utils/vndbFormat'
 import type { TranslateAllResult, VndbInfo } from '@/types/vndb'
-import { AlignLeft, ArrowLeftRight, Bot, Building2, CalendarDays, Clock3, ExternalLink, Gamepad2, GitBranch, Globe, ImageIcon, Languages, Link2, Monitor, Play, Quote, ShoppingCart, Star, Tag, Users } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import {
+  ArrowSquareOutIcon, ArrowUpRightIcon, ArrowsLeftRightIcon, BuildingsIcon, CalendarDotsIcon, CaretLeftIcon,
+  ClockIcon, GameControllerIcon, GitBranchIcon, GlobeIcon, ImageIcon, LinkSimpleIcon, MonitorIcon, PlayIcon,
+  QuotesIcon, RobotIcon, ShoppingCartIcon, StarIcon, TagIcon, TextAlignLeftIcon, TranslateIcon, UsersIcon,
+} from '@phosphor-icons/react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { AnimatePresence } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { workLanguage } from './workLanguage'
 import { RichText } from './RichText'
 import { VndbGallery } from './VndbGallery'
 import { VndbImage } from './VndbImage'
-import { Dialog } from './ui/dialog'
 import './vndb.css'
-
-const charactersCache = createRequestCache<Awaited<ReturnType<typeof fetchVndbCharacters>>>()
-const quotesCache = createRequestCache<Awaited<ReturnType<typeof fetchVndbQuotes>>>()
-const videoCache = createRequestCache<string | null>()
-const translations = createRequestCache<TranslateAllResult>()
 
 function hasText(value: TranslateAllResult) {
   return Boolean(value.description || value.tags?.some(Boolean) || value.quotes?.some(Boolean))
@@ -37,14 +36,14 @@ function hasText(value: TranslateAllResult) {
 const pill = 'min-h-8 px-2'
 const aliasChip = 'min-w-0 max-w-full whitespace-normal break-words'
 
-const characterPlaceholder = <Users size={16} className="text-rose-400 dark:text-rose-600" />
+const characterPlaceholder = <UsersIcon size={16} className="text-rose-400 dark:text-rose-600" />
 
-function SectionHeading({ icon: Icon, color, children }: { icon: LucideIcon; color: string; children: ReactNode }) {
+function SectionHeading({ icon: Icon, color, children }: { icon: PhosphorIcon; color: string; children: ReactNode }) {
   return <div className="flex items-center gap-2"><Icon size={16} className={color} />{children}</div>
 }
 
 function Fact({ icon: Icon, label, children, wide }: {
-  icon: LucideIcon
+  icon: PhosphorIcon
   label: string
   children: ReactNode
   wide?: boolean
@@ -60,67 +59,54 @@ function Fact({ icon: Icon, label, children, wide }: {
 
 function TranslationBadge({ active, compact }: { active: boolean; compact?: boolean }) {
   if (!active) { return null }
-  return <Badge variant="blue" icon={<Bot size={10} />}>{compact ? 'AI' : m.work_translated()}</Badge>
+  return <Badge variant="blue" icon={<RobotIcon size={10} />}>{compact ? 'AI' : m.work_translated()}</Badge>
 }
 
-export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFocus }: {
+export function VndbPanel({ work, animations, onClose, onPurchase }: {
   work: VndbInfo
   onPurchase?: () => void
   animations: boolean
   onClose: () => void
-  getFallbackFocus: () => HTMLElement | null
 }) {
-  const [characters, setCharacters] = useState(work.characters)
-  const [quotes, setQuotes] = useState(work.quotes)
-  const [video, setVideo] = useState<string | null | undefined>(undefined)
-  const [translation, setTranslation] = useState<TranslateAllResult | null>(null)
-  const [translating, setTranslating] = useState(false)
-  const [translationError, setTranslationError] = useState(false)
+  const id = work.id
+  const base = getVndbApiBaseUrl()
+  const cast = useQuery({
+    queryKey: ['characters', base, getVndbImageProxyUrl(), id],
+    enabled: !work.characters,
+    queryFn: id ? () => fetchVndbCharacters(id, true) : skipToken,
+    staleTime: hour,
+  })
+  const lines = useQuery({
+    queryKey: ['quotes', base, id],
+    enabled: !work.quotes,
+    queryFn: id ? () => fetchVndbQuotes(id, true) : skipToken,
+    staleTime: hour,
+  })
+  const trailer = useQuery({
+    queryKey: ['video', getVideoParseApiUrl(), id],
+    queryFn: id ? () => fetchGameVideoUrl(id, true) : skipToken,
+  })
+  const characters = work.characters ?? cast.data ?? (cast.isError ? [] : undefined)
+  const quotes = work.quotes ?? lines.data ?? (lines.isError ? [] : undefined)
+  const video = trailer.isError ? null : trailer.data
+
+  // 翻译只响应显式点击，不随切页、重连或窗口聚焦自动请求。
+  const tags = work.tags.map(tag => tag.name)
+  const texts = quotes?.map(item => item.quote)
+  const { data: translation, isFetching: translating, isError: translationError, refetch } = useQuery({
+    queryKey: ['translation', getAiTranslateApiUrl(), getAiTranslateModel(), base, id ?? work.mainName, work.description, tags, texts],
+    enabled: false,
+    staleTime: 24 * hour,
+    gcTime: 24 * hour,
+    queryFn: async () => {
+      const result = await translateAllContent(work.description, tags, texts ?? [])
+      if (!hasText(result)) { throw new Error('Empty translation') }
+      return result
+    },
+  })
   const [showOriginal, setShowOriginal] = useState(false)
   const [expanded, setExpanded] = useState({ names: false, relations: false, characters: false, quotes: false })
   const [image, setImage] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (!work.id) { return }
-    const id = work.id
-    let active = true
-    const base = getVndbApiBaseUrl()
-    if (!work.characters) {
-      void charactersCache.load(JSON.stringify([base, getVndbImageProxyUrl(), id]), () => fetchVndbCharacters(id, true)).then((items) => { if (active) { setCharacters(items) } }).catch(() => { if (active) { setCharacters([]) } })
-    }
-    if (!work.quotes) {
-      void quotesCache.load(JSON.stringify([base, id]), () => fetchVndbQuotes(id, true)).then((items) => { if (active) { setQuotes(items) } }).catch(() => { if (active) { setQuotes([]) } })
-    }
-    void videoCache.load(JSON.stringify([getVideoParseApiUrl(), id]), () => fetchGameVideoUrl(id, true)).then((url) => { if (active) { setVideo(url) } }).catch(() => { if (active) { setVideo(null) } })
-    return () => { active = false }
-  }, [work.id, work.characters, work.quotes])
-
-  const translationKey = JSON.stringify([getAiTranslateApiUrl(), getAiTranslateModel(), getVndbApiBaseUrl(),
-    work.id ?? work.mainName, work.description, work.tags.map((tag) => tag.name), quotes?.map(({ quote }) => quote)])
-
-  // 仅查找用户已主动请求过的译文。打开面板不会调用翻译服务。
-  useEffect(() => {
-    const pending = translations.peek(translationKey)
-    if (!pending) { return }
-    let active = true
-    setTranslating(true)
-    void pending.then((value) => {
-      if (active) { setTranslation(value); setTranslationError(!hasText(value)) }
-    }, () => { if (active) { setTranslationError(true) } })
-      .finally(() => { if (active) { setTranslating(false) } })
-    return () => { active = false }
-  }, [translationKey])
-
-  function translate() {
-    setTranslating(true)
-    setTranslationError(false)
-    void translations.load(translationKey, () => translateAllContent(
-      work.description, work.tags.map((tag) => tag.name), (quotes ?? []).map(({ quote }) => quote),
-    ), hasText).then((value) => {
-      setTranslation(value)
-      setTranslationError(!hasText(value))
-    }).catch(() => { setTranslationError(true) }).finally(() => { setTranslating(false) })
-  }
 
   function toggle(section: keyof typeof expanded) {
     setExpanded((state) => ({ ...state, [section]: !state[section] }))
@@ -137,16 +123,21 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
   ]
   const actions = <div className="flex shrink-0 items-center gap-2">
     {hasTranslation ? <Button type="button" variant="secondary" size="sm" aria-label={showOriginal ? m.show_translation() : m.show_original()} className={pill} onClick={() => { setShowOriginal(!showOriginal) }}>
-      <ArrowLeftRight className="size-3.5" /><span className="hidden sm:inline">{showOriginal ? m.work_translation() : m.work_original()}</span>
-    </Button> : <Button type="button" variant="primary" size="sm" aria-label={translating ? m.translating() : m.ai_translate()} className={pill} onClick={translate} disabled={translating || Boolean(work.id && quotes === undefined)}>
-      {translating ? <Loader size="sm" /> : <Bot className="size-3.5" />}
+      <ArrowsLeftRightIcon className="size-3.5" /><span className="hidden sm:inline">{showOriginal ? m.work_translation() : m.work_original()}</span>
+    </Button> : <Button type="button" variant="primary" size="sm" aria-label={translating ? m.translating() : m.ai_translate()} className={pill} onClick={() => { void refetch() }} disabled={translating || Boolean(work.id && quotes === undefined)}>
+      {translating ? <Loader size="sm" /> : <RobotIcon className="size-3.5" />}
       <span className="hidden sm:inline">{translating ? m.translating() : m.ai_translate()}</span>
     </Button>}
-    {work.id && <LinkButton size="sm" className={pill} aria-label="VNDB" href={`https://vndb.org/${work.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="size-3.5" /><span className="hidden sm:inline">VNDB</span></LinkButton>}
+    {work.id && <LinkButton size="sm" className={pill} aria-label="VNDB" href={`https://vndb.org/${work.id}`} target="_blank" rel="noopener noreferrer"><ArrowSquareOutIcon className="size-3.5" /><span className="hidden sm:inline">VNDB</span></LinkButton>}
   </div>
 
   return (
-    <Dialog panel="vndb" title={m.work_details()} actions={actions} animations={animations} onClose={onClose} getFallbackFocus={getFallbackFocus}>
+    <section className="app-sheet sg-vndb">
+      <header className="page-heading">
+        <Button variant="ghost" size="sm" onClick={onClose}><CaretLeftIcon size={16} />{m.back()}</Button>
+        <h1>{m.work_details()}</h1>
+        {actions}
+      </header>
       <div className="vndb-content mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
         <LayerCard className="panel-card flex flex-col gap-4 p-4 sm:flex-row" data-vndb-section="overview">
           {work.mainImageUrl && <Button variant="ghost" aria-label={m.work_open_cover()} className="sg-image-button block w-full shrink-0 self-start rounded-xl sm:w-40 md:w-48" onClick={() => { setImage(0) }}>
@@ -156,29 +147,29 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <h3 className="min-w-0 text-xl leading-tight font-bold break-words" lang={japaneseTextLang(work.mainName)}>{work.mainName}</h3>
               {onPurchase && <Button type="button" size="sm" variant="primary" onClick={onPurchase}>
-                <ShoppingCart className="size-4" />{m.purchase_title()}
+                <ShoppingCartIcon className="size-4" />{m.purchase_title()}
               </Button>}
             </div>
-            {work.originalTitle && <p className="mb-0.5 text-sm break-words text-muted-foreground" lang={japaneseTextLang(work.originalTitle)}>{work.originalTitle}</p>}
+            {work.originalTitle && work.originalTitle !== work.mainName && <p className="mb-0.5 text-sm break-words text-muted-foreground" lang={japaneseTextLang(work.originalTitle)}>{work.originalTitle}</p>}
             {work.alttitle && work.alttitle !== work.originalTitle && <p className="mb-3 text-xs break-words text-muted-foreground italic" lang={japaneseTextLang(work.alttitle)}>{work.alttitle}</p>}
             {work.names.length > 1 && <div className="mb-4 flex flex-wrap gap-1.5" data-vndb-grid="names">
               {(expanded.names ? work.names : work.names.slice(0, 4)).map((name) => <Badge variant="blue" className={aliasChip} key={name}><span lang={japaneseTextLang(name)}>{name}</span></Badge>)}
               {work.names.length > 4 && <Button variant="secondary" size="xs" aria-expanded={expanded.names} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 hover:bg-gray-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600" onClick={() => { toggle('names') }}>{expanded.names ? m.work_collapse() : `+${work.names.length - 4}`}</Button>}
             </div>}
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-vndb-grid="facts">
-              {!!work.rating && <Fact icon={Star} label={m.work_rating()}>
+              {!!work.rating && <Fact icon={StarIcon} label={m.work_rating()}>
                 {(work.rating / 10).toFixed(1)}{work.votecount !== undefined && <span className="ml-1 text-[10px] font-normal text-gray-400">({work.votecount})</span>}
               </Fact>}
-              {!!work.play_hours && <Fact icon={Clock3} label={m.work_duration()}>{work.play_hours}h</Fact>}
-              {work.released && <Fact icon={CalendarDays} label={m.work_release()}>{getLocale() === 'zh' ? formatDate(work.released) : work.released}</Fact>}
-              {!!work.developers?.length && <Fact icon={Building2} label={m.work_developer()} wide>{work.developers.map(({ name }) => name).join(', ')}</Fact>}
-              {typeof work.devstatus === 'number' && <Fact icon={Gamepad2} label={m.work_status()}><span className={getDevStatusColor(work.devstatus)}>{formatDevStatus(work.devstatus)}</span></Fact>}
-              {work.olang && <Fact icon={Globe} label={m.language()}>{workLanguage(work.olang)}</Fact>}
+              {!!work.play_hours && <Fact icon={ClockIcon} label={m.work_duration()}>{work.play_hours}h</Fact>}
+              {work.released && <Fact icon={CalendarDotsIcon} label={m.work_release()}>{getLocale() === 'zh' ? formatDate(work.released) : work.released}</Fact>}
+              {!!work.developers?.length && <Fact icon={BuildingsIcon} label={m.work_developer()} wide>{work.developers.map(({ name }) => name).join(', ')}</Fact>}
+              {typeof work.devstatus === 'number' && <Fact icon={GameControllerIcon} label={m.work_status()}><span className={getDevStatusColor(work.devstatus)}>{formatDevStatus(work.devstatus)}</span></Fact>}
+              {work.olang && <Fact icon={GlobeIcon} label={m.language()}>{workLanguage(work.olang)}</Fact>}
             </dl>
             {work.tags.length > 0 && <div className="mt-4 border-t border-gray-200/50 pt-3 dark:border-slate-700/50">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
                 <div className="flex items-center gap-2">
-                  <Tag size={14} className="text-violet-500" /><h4 className="text-xs font-bold">{m.work_tags()}</h4>
+                  <TagIcon size={14} className="text-violet-500" /><h4 className="text-xs font-bold">{m.work_tags()}</h4>
                   {translating && <Loader size={10} className="text-violet-500" />}
                   <TranslationBadge active={translatedTags && !showOriginal} compact />
                 </div>
@@ -197,24 +188,24 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
         </LayerCard>
         {description && <LayerCard className="panel-card p-4" data-vndb-section="description">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <SectionHeading icon={AlignLeft} color="text-theme-primary"><h4 className="text-sm font-bold">{m.work_description()}</h4>{translating && <Loader size={12} className="text-theme-primary" />}</SectionHeading>
+            <SectionHeading icon={TextAlignLeftIcon} color="text-theme-primary"><h4 className="text-sm font-bold">{m.work_description()}</h4>{translating && <Loader size={12} className="text-theme-primary" />}</SectionHeading>
             <TranslationBadge active={Boolean(translatedDescription) && !showOriginal} />
           </div>
           <RichText className="vndb-description text-sm leading-relaxed break-words text-gray-700 dark:text-slate-300" html={renderDescription(description)} />
         </LayerCard>}
         {(!!work.languages?.length || !!work.platforms?.length) && <LayerCard className="panel-card grid gap-4 p-4 sm:grid-cols-2" data-vndb-section="support">
           {!!work.languages?.length && <div className="space-y-2">
-            <SectionHeading icon={Languages} color="text-rose-500"><h4 className="text-sm font-bold">{m.work_languages()}</h4></SectionHeading>
+            <SectionHeading icon={TranslateIcon} color="text-rose-500"><h4 className="text-sm font-bold">{m.work_languages()}</h4></SectionHeading>
             <ul className="flex flex-wrap gap-1.5">{work.languages.map((lang) => <li key={lang}><Badge variant="purple">{workLanguage(lang)}</Badge></li>)}</ul>
           </div>}
           {!!work.platforms?.length && <div className="space-y-2">
-            <SectionHeading icon={Monitor} color="text-green-500"><h4 className="text-sm font-bold">{m.work_platforms()}</h4></SectionHeading>
+            <SectionHeading icon={MonitorIcon} color="text-green-500"><h4 className="text-sm font-bold">{m.work_platforms()}</h4></SectionHeading>
             <ul className="flex flex-wrap gap-1.5">{work.platforms.map((platform) => <li key={platform}><Badge variant="teal">{formatPlatform(platform)}</Badge></li>)}</ul>
           </div>}
         </LayerCard>}
         {(work.relations.length > 0 || work.extlinks.length > 0) && <LayerCard className="panel-card grid gap-4 p-4 lg:grid-cols-2" data-vndb-section="links">
           {work.relations.length > 0 && <div className="min-w-0 space-y-2">
-            <SectionHeading icon={GitBranch} color="text-amber-500"><h4 className="text-sm font-bold">{m.work_related()}</h4><span className="text-xs text-gray-400">({work.relations.length})</span></SectionHeading>
+            <SectionHeading icon={GitBranchIcon} color="text-amber-500"><h4 className="text-sm font-bold">{m.work_related()}</h4><span className="text-xs text-gray-400">({work.relations.length})</span></SectionHeading>
             <ul className="custom-scrollbar max-h-48 space-y-1.5 overflow-y-auto pr-1">
               {(expanded.relations ? work.relations : work.relations.slice(0, 5)).map((relation) => <li key={`${relation.id}-${relation.relation}`}>
                 <KumoLink variant="plain" href={`https://vndb.org/${relation.id}`} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-2 rounded-lg bg-amber-50 p-1.5 hover:bg-amber-100 dark:bg-amber-900/20 dark:hover:bg-amber-900/30">
@@ -226,13 +217,13 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
             {work.relations.length > 5 && <Button type="button" variant="ghost" size="sm" aria-expanded={expanded.relations} className="h-auto w-full py-1 text-[10px] text-amber-600 dark:text-amber-400" onClick={() => { toggle('relations') }}>{expanded.relations ? m.work_collapse() : m.work_more({ count: work.relations.length - 5 })}</Button>}
           </div>}
           {work.extlinks.length > 0 && <div className="min-w-0 space-y-2">
-            <SectionHeading icon={Link2} color="text-sky-500"><h4 className="text-sm font-bold">{m.work_links()}</h4></SectionHeading>
-            <ul className="flex flex-wrap gap-1.5">{work.extlinks.map((link) => <li key={link.url}><KumoLink variant="plain" href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 rounded-lg bg-sky-100 px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-200 dark:bg-sky-900/30 dark:text-sky-400 dark:hover:bg-sky-900/50"><span className="break-all">{link.label || link.name}</span><ExternalLink size={10} className="shrink-0" /></KumoLink></li>)}</ul>
+            <SectionHeading icon={LinkSimpleIcon} color="text-sky-500"><h4 className="text-sm font-bold">{m.work_links()}</h4></SectionHeading>
+            <ul className="flex flex-wrap gap-1.5">{work.extlinks.map((link) => <li key={link.url}><KumoLink variant="plain" href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 rounded-lg bg-sky-100 px-2 py-1 text-xs font-medium text-sky-700 hover:bg-sky-200 dark:bg-sky-900/30 dark:text-sky-400 dark:hover:bg-sky-900/50"><span className="break-all">{link.label || link.name}</span><ArrowSquareOutIcon size={10} className="shrink-0" /></KumoLink></li>)}</ul>
           </div>}
         </LayerCard>}
         {!!characters?.length && <LayerCard className="panel-card p-4" data-vndb-section="characters">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <SectionHeading icon={Users} color="text-rose-500"><h4 className="text-sm font-bold">{m.characters()}</h4><span className="text-xs text-gray-400">({characters.length})</span></SectionHeading>
+            <SectionHeading icon={UsersIcon} color="text-rose-500"><h4 className="text-sm font-bold">{m.characters()}</h4><span className="text-xs text-gray-400">({characters.length})</span></SectionHeading>
             {characters.length > 8 && <Button type="button" variant="ghost" size="sm" aria-expanded={expanded.characters} className="h-auto p-0 text-[10px] text-rose-600 dark:text-rose-400" onClick={() => { toggle('characters') }}>{expanded.characters ? m.work_collapse() : m.all()}</Button>}
           </div>
           <ul className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8" data-vndb-grid="characters">
@@ -247,7 +238,7 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
         {work.id && characters === undefined && <span className="flex items-center gap-2 text-sm"><Loader size="sm" />{m.work_loading_characters()}</span>}
         {!!quotes?.length && <LayerCard className="panel-card p-4" data-vndb-section="quotes">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <SectionHeading icon={Quote} color="text-indigo-500"><h4 className="text-sm font-bold">{m.quotes()}</h4><span className="text-xs text-gray-400">({quotes.length})</span>{translating && <Loader size={12} className="text-indigo-500" />}</SectionHeading>
+            <SectionHeading icon={QuotesIcon} color="text-indigo-500"><h4 className="text-sm font-bold">{m.quotes()}</h4><span className="text-xs text-gray-400">({quotes.length})</span>{translating && <Loader size={12} className="text-indigo-500" />}</SectionHeading>
             <div className="flex items-center gap-2">
               <TranslationBadge active={translatedQuotes && !showOriginal} />
               {quotes.length > 3 && <Button type="button" variant="ghost" size="sm" aria-expanded={expanded.quotes} className="h-auto p-0 text-[10px] text-indigo-600 dark:text-indigo-400" onClick={() => { toggle('quotes') }}>{expanded.quotes ? m.work_collapse() : m.all()}</Button>}
@@ -261,7 +252,7 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
         {work.id && quotes === undefined && <span className="flex items-center gap-2 text-sm"><Loader size="sm" />{m.work_loading_quotes()}</span>}
         {(video || Boolean(work.id && video === undefined) || work.screenshots.length > 0) && <LayerCard className="panel-card space-y-4 p-4" data-vndb-section="media">
           {video && <div className="space-y-2">
-            <SectionHeading icon={Play} color="text-rose-500"><h4 className="text-sm font-bold">PV</h4><KumoLink variant="plain" href="https://www.touchgal.ink/" target="_blank" rel="noopener noreferrer" className="text-[10px] text-gray-500 hover:text-rose-500">TouchGal ↗</KumoLink></SectionHeading>
+            <SectionHeading icon={PlayIcon} color="text-rose-500"><h4 className="text-sm font-bold">PV</h4><KumoLink variant="plain" href="https://www.touchgal.ink/" target="_blank" rel="noopener noreferrer" className="text-[10px] text-gray-500 hover:text-rose-500">TouchGal <ArrowUpRightIcon className="inline" size={11} aria-hidden /></KumoLink></SectionHeading>
             <div className="overflow-hidden rounded-lg bg-black"><video controls playsInline preload="metadata" className="block h-auto w-full" src={video}><track kind="captions" /></video></div>
           </div>}
           {work.id && video === undefined && <span className="flex items-center gap-2 text-sm"><Loader size="sm" />{m.work_loading_video()}</span>}
@@ -278,6 +269,6 @@ export function VndbPanel({ work, animations, onClose, onPurchase, getFallbackFo
       <AnimatePresence custom={animations}>
         {image !== null && <VndbGallery images={gallery} index={image} onIndexChange={setImage} animations={animations} onClose={() => { setImage(null) }} />}
       </AnimatePresence>
-    </Dialog>
+    </section>
   )
 }

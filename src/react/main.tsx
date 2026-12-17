@@ -1,11 +1,14 @@
 import '@/styles/tailwind.css'
-import '@fontsource-variable/noto-sans'
 import '@/styles/base.css'
 import '@/styles/theme.css'
 import './kumo.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './requestCache'
+import { AppLayout } from './AppLayout'
+import { CommunityPage, HistoryPage, SettingsPage, AboutPage, GamePage, MusicPage } from './AppPages'
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react'
 import { createProgressFetch } from '@/composables/useProgress'
 import { SearchPage } from './SearchPage'
@@ -43,9 +46,22 @@ createRoot(root).render(
     <BrowserRouter>
       <MotionConfig reducedMotion="user">
         <LazyMotion features={domAnimation} strict>
-          <Routes>
-            <Route path="*" element={<SearchPage />} />
-          </Routes>
+          <QueryClientProvider client={queryClient}>
+            <Routes>
+              <Route element={<AppLayout />}>
+                <Route index element={<SearchPage />} />
+                <Route path="patch" element={<SearchPage />} />
+                <Route path="community/:tab?" element={<CommunityPage />} />
+                <Route path="game/:id" element={<GamePage />} />
+                <Route path="game/:id/purchase" element={<GamePage purchase />} />
+                <Route path="music" element={<MusicPage />} />
+                <Route path="history" element={<HistoryPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+                <Route path="about" element={<AboutPage />} />
+                <Route path="*" element={<Navigate replace to="/" />} />
+              </Route>
+            </Routes>
+          </QueryClientProvider>
         </LazyMotion>
       </MotionConfig>
     </BrowserRouter>

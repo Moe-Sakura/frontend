@@ -1,3 +1,4 @@
+import { createStore } from 'zustand/vanilla'
 import { DEFAULT_API_CONFIG, DEFAULT_SETTINGS } from './preferencesDefaults'
 import type { UserSettings } from './preferencesDefaults'
 
@@ -14,23 +15,21 @@ function readPreferences(): UserSettings {
 }
 
 export function createPreferences() {
-  const listeners = new Set<() => void>()
-  let settings = readPreferences()
-  const history = [settings]
+  const store = createStore<UserSettings>(readPreferences)
+  const history = [store.getState()]
   let index = 0
 
   function publish(next: UserSettings) {
-    settings = next
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
     } catch {
       // 浏览器禁用存储或空间不足时保持当前页面状态。
     }
-    for (const listener of listeners) { listener() }
+    store.setState(next, true)
   }
 
   function update(patch: Partial<UserSettings>) {
-    const next = { ...settings, ...patch }
+    const next = { ...store.getState(), ...patch }
     history.splice(index + 1, history.length, next)
     if (history.length > 20) { history.shift() }
     index = history.length - 1
@@ -38,7 +37,7 @@ export function createPreferences() {
   }
 
   async function migrateTranslation() {
-    const previous = settings
+    const previous = store.getState()
     if (previous.aiTranslateApiUrl !== 'https://ai.searchgal.top/v1/chat/completions'
       || previous.aiTranslateModel !== 'Qwen/Qwen2.5-32B-Instruct'
       || typeof previous.aiTranslateApiKey !== 'string' || !globalThis.crypto?.subtle) { return }
@@ -60,17 +59,16 @@ export function createPreferences() {
       }
     }
     const next = history[index]
-    if (next && next !== settings) { publish(next) }
+    if (next && next !== store.getState()) { publish(next) }
   }
 
   const ready = migrateTranslation().catch(() => {})
   return {
     ready,
-    getSnapshot: () => settings,
-    subscribe(listener: () => void) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
+    getState: store.getState,
+    getInitialState: store.getInitialState,
+    getSnapshot: store.getState,
+    subscribe: store.subscribe,
     update,
     canUndo: () => index > 0,
     canRedo: () => index < history.length - 1,

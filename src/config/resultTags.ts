@@ -9,22 +9,11 @@ import { m } from '@/paraglide/messages.js'
  * 文案、图标和配色，新增标签只需在 RESULT_TAGS 里加一项。
  */
 
-import type { LucideIcon } from 'lucide-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import {
-  CheckCircle,
-  Gamepad2,
-  User,
-  Coins,
-  MessageCircle,
-  Reply,
-  Server,
-  Rocket,
-  Turtle,
-  Layers,
-  Magnet,
-  Wand2,
-  Tag as TagIcon,
-} from 'lucide-react'
+  ArrowBendUpLeftIcon, ChatCircleIcon, CheckCircleIcon, CoinsIcon, GameControllerIcon, HardDrivesIcon,
+  HourglassMediumIcon, MagicWandIcon, MagnetIcon, RocketIcon, StackIcon, TagIcon, UserIcon,
+} from '@phosphor-icons/react'
 
 /** channel = 资源存放渠道；method = 获取资源所需的操作 */
 export type ResultTagGroup = 'channel' | 'method'
@@ -35,7 +24,7 @@ export interface ResultTagMeta {
   /** 展示文案 */
   label: () => string
   group: ResultTagGroup
-  icon: LucideIcon
+  icon: PhosphorIcon
   /** 结果卡片徽标的配色（Tailwind 类） */
   chipClass: string
 }
@@ -46,35 +35,35 @@ export const RESULT_TAGS: readonly ResultTagMeta[] = [
     key: 'SuDrive',
     label: m.tag_self_hosted,
     group: 'channel',
-    icon: Server,
+    icon: HardDrivesIcon,
     chipClass: 'bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 border-pink-400 dark:border-pink-600',
   },
   {
     key: 'NoSplDrive',
     label: m.tag_fast,
     group: 'channel',
-    icon: Rocket,
+    icon: RocketIcon,
     chipClass: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border-emerald-400 dark:border-emerald-600',
   },
   {
     key: 'BTmag',
     label: m.tag_torrent,
     group: 'channel',
-    icon: Magnet,
+    icon: MagnetIcon,
     chipClass: 'bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 border-violet-400 dark:border-violet-600',
   },
   {
     key: 'MixDrive',
     label: m.tag_mixed,
     group: 'channel',
-    icon: Layers,
+    icon: StackIcon,
     chipClass: 'bg-cyan-100 dark:bg-cyan-900/40 text-cyan-700 dark:text-cyan-300 border-cyan-400 dark:border-cyan-600',
   },
   {
     key: 'SplDrive',
     label: m.tag_slow,
     group: 'channel',
-    icon: Turtle,
+    icon: HourglassMediumIcon,
     chipClass: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 border-orange-400 dark:border-orange-600',
   },
 
@@ -83,49 +72,49 @@ export const RESULT_TAGS: readonly ResultTagMeta[] = [
     key: 'OnlinePlay',
     label: m.tag_online_play,
     group: 'method',
-    icon: Gamepad2,
+    icon: GameControllerIcon,
     chipClass: 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border-teal-400 dark:border-teal-600',
   },
   {
     key: 'NoReq',
     label: m.tag_direct,
     group: 'method',
-    icon: CheckCircle,
+    icon: CheckCircleIcon,
     chipClass: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 border-green-400 dark:border-green-600',
   },
   {
     key: 'Login',
     label: m.tag_login,
     group: 'method',
-    icon: User,
+    icon: UserIcon,
     chipClass: 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-400 dark:border-blue-600',
   },
   {
     key: 'Rep',
     label: m.tag_comment,
     group: 'method',
-    icon: Reply,
+    icon: ArrowBendUpLeftIcon,
     chipClass: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-600',
   },
   {
     key: 'LoginRep',
     label: m.tag_login_comment,
     group: 'method',
-    icon: MessageCircle,
+    icon: ChatCircleIcon,
     chipClass: 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-400 dark:border-purple-600',
   },
   {
     key: 'magic',
     label: m.tag_proxy,
     group: 'method',
-    icon: Wand2,
+    icon: MagicWandIcon,
     chipClass: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 border-red-400 dark:border-red-600',
   },
   {
     key: 'LoginPay',
     label: m.tag_points,
     group: 'method',
-    icon: Coins,
+    icon: CoinsIcon,
     chipClass: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300 border-yellow-400 dark:border-yellow-600',
   },
 ] as const
@@ -148,7 +137,7 @@ export function getResultTagLabel(key: string): string {
   return TAG_MAP.get(key)?.label() ?? key
 }
 
-export function getResultTagIcon(key: string): LucideIcon {
+export function getResultTagIcon(key: string): PhosphorIcon {
   return TAG_MAP.get(key)?.icon ?? TagIcon
 }
 

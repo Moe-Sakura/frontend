@@ -1,36 +1,56 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { createRequestCache } from './requestCache'
+import { fetchVndbData } from '@/api/vndb'
+import type { VndbInfo } from '@/types/vndb'
+import { minute, queryClient } from './requestCache'
+import { lookupWork, workQuery } from './workSession'
 
-afterEach(() => { vi.useRealTimers() })
+vi.mock('@/api/vndb', () => ({ fetchVndbData: vi.fn() }))
+vi.mock('@/api/config', () => ({
+  getVndbApiBaseUrl: () => 'https://vndb.test',
+  getVndbImageProxyUrl: () => 'https://image.test',
+}))
+const game = { id: 'v4', mainName: 'CLANNAD' } as VndbInfo
 
-test('读取译文不会触发翻译，关闭面板后共享进行中的请求', async () => {
-  const cache = createRequestCache<string>()
-  const fetchValue = vi.fn(async () => '译文')
-  expect(cache.peek('A')).toBeUndefined()
-  const pending = cache.load('A', fetchValue)
-  expect(cache.peek('A')).toBe(pending)
-  expect(cache.load('A', fetchValue)).toBe(pending)
-  expect(await pending).toBe('译文')
-  expect(cache.peek('B')).toBeUndefined()
-  expect(fetchValue).toHaveBeenCalledTimes(1)
+afterEach(() => {
+  queryClient.clear()
+  vi.resetAllMocks()
+  vi.useRealTimers()
 })
 
-test('不缓存失败请求或无效结果，允许再次尝试', async () => {
-  const cache = createRequestCache<string | null>()
-  await expect(cache.load('A', async () => { throw new Error('offline') })).rejects.toThrow('offline')
-  expect(cache.peek('A')).toBeUndefined()
-  await cache.load('A', async () => null, Boolean)
-  expect(cache.peek('A')).toBeUndefined()
-  expect(await cache.load('A', async () => 'ok')).toBe('ok')
+test('合并同一作品的查询，打开作品页复用按标题获取的结果', async () => {
+  vi.mocked(fetchVndbData).mockResolvedValue(game)
+  const byId = workQuery('v4', 'id')
+  expect(queryClient.getQueryData(byId.queryKey)).toBeUndefined()
+  const [first, second] = await Promise.all([lookupWork('CLANNAD'), lookupWork(' clannad ')])
+  expect(first).toEqual(game)
+  expect(second).toEqual(game)
+  expect(await queryClient.fetchQuery(byId)).toEqual(game)
+  expect(fetchVndbData).toHaveBeenCalledTimes(1)
 })
 
-test('限制缓存容量并在 30 分钟后过期', async () => {
+test('查询失败和 ID 不匹配时允许重新获取', async () => {
+  const lookup = vi.mocked(fetchVndbData)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ ...game, id: 'v5' })
+    .mockResolvedValueOnce(game)
+  const byId = workQuery('v4', 'id')
+  await expect(queryClient.fetchQuery(byId)).rejects.toThrow('offline')
+  await expect(queryClient.fetchQuery(byId)).rejects.toThrow('VNDB lookup failed')
+  await expect(queryClient.fetchQuery(byId)).rejects.toThrow('VNDB lookup failed')
+  expect(await queryClient.fetchQuery(byId)).toEqual(game)
+  expect(lookup).toHaveBeenCalledTimes(4)
+  expect(lookup).toHaveBeenLastCalledWith('v4', 'id')
+})
+
+test('作品资料在 30 分钟后重新获取', async () => {
   vi.useFakeTimers()
-  const cache = createRequestCache<string>(2)
-  for (const key of ['A', 'B', 'C']) { await cache.load(key, async () => key) }
-  expect(cache.peek('A')).toBeUndefined()
-  vi.advanceTimersByTime(30 * 60 * 1000 - 1)
-  expect(await cache.peek('B')).toBe('B')
+  vi.mocked(fetchVndbData).mockResolvedValue(game)
+  await lookupWork('CLANNAD')
+  vi.advanceTimersByTime(30 * minute - 1)
+  await lookupWork('CLANNAD')
+  expect(fetchVndbData).toHaveBeenCalledTimes(1)
   vi.advanceTimersByTime(1)
-  expect(cache.peek('B')).toBeUndefined()
+  await lookupWork('CLANNAD')
+  expect(fetchVndbData).toHaveBeenCalledTimes(2)
 })

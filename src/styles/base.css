@@ -14,24 +14,14 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-  }
-
-  :root {
-    --site-font-sans: "Noto Sans Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  }
-
-  :where([lang]:lang(ja)) {
-    --site-font-sans: "Noto Sans Variable", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", system-ui, sans-serif;
-    font-family: var(--site-font-sans);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "calt";
+    letter-spacing: -0.01em;
+    line-height: 1.5;
   }
 
   /* body 基础样式 */
   body {
-    font-family: var(--site-font-sans);
-
-    /* 行高 */
-    line-height: 1.6;
-    
     /* 最小高度 */
     min-height: 100vh;
     
@@ -77,12 +67,8 @@
 
   /* 代码字体 */
   code, kbd, pre, samp, .font-mono {
-    font-family: 
-      Consolas, 
-      "SF Mono", "Monaco", 
-      "Andale Mono", "Ubuntu Mono",
-      "Noto Sans Mono",
-      monospace;
+    font-family: var(--font-mono);
+    letter-spacing: normal;
   }
 
   /* 图片懒加载过渡动画 */

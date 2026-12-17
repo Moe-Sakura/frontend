@@ -34,7 +34,8 @@
 ### UI 框架
 - **Tailwind CSS 4** - 实用优先的 CSS 框架
 - **[Cloudflare Kumo](https://kumo-ui.com/)** - 组件基础
-- **Lucide Icons** - 现代化 SVG 图标库
+- **[Phosphor Icons](https://phosphoricons.com/)** - 界面和站点图标
+- **[Inter](https://rsms.me/inter/)** - 站内托管的可变字体，中日文使用系统字体回退
 
 ### 功能库
 - **Artalk** - 评论系统
@@ -174,22 +175,17 @@ SVG 直接使用本地原图，不生成位图副本。位图生成时逐张比�
 
 ### API 端点配置
 
-默认使用 Cloudflare Workers API：
-```typescript
-// src/api/search.ts
-const apiUrl = 'https://cf.api.searchgal.top'
-```
-
-在站点设置中查看节点的连接耗时、选择节点或填写自定义地址。仅当当前节点连续两次无法连接、默认节点可用时才自动回退。
+搜索请求、设置里的默认节点和故障回退都使用 `VITE_API_BASE_URL`。生产环境默认连接 `https://cf.api.searchgal.top`。用户选择的节点或分享链接中指定的 `api` 优先。
 
 ### 本地开发 API
-如果使用本地 API 进行开发：
+
+在 SearchGal 后端仓库启动本地 Worker。
+
 ```bash
-# 在 SearchGal 项目中
-npx wrangler dev --local
+bun run dev --local --ip 127.0.0.1 --port 8787
 ```
 
-然后在前端使用：`http://127.0.0.1:8787`
+在前端仓库运行 `bun run dev`。`.env.development` 默认使用 `http://127.0.0.1:8787`，游戏搜索走 `/gal`，补丁搜索走 `/patch`。如需预览同样的开发配置，运行 `bun run build --mode development` 后再启动预览。远程开发时需将浏览器本机的 8787 端口转发到开发机的同一端口。
 
 ## 🌐 部署
 
