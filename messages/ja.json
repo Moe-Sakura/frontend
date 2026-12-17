@@ -105,6 +105,7 @@
   "friend_exchange": "相互リンク",
   "service_status": "サービス状況",
   "page_views": "総ページビュー",
+  "online_visitors": "{count} 人が閲覧中",
   "unique_visits": "ユニーク訪問者数",
   "translating": "翻訳中…",
   "ai_translate": "AI 翻訳",

@@ -105,6 +105,7 @@
   "friend_exchange": "Exchange links",
   "service_status": "Service status",
   "page_views": "Total page views",
+  "online_visitors": "{count} online",
   "unique_visits": "Unique visitors",
   "translating": "Translating…",
   "ai_translate": "AI translation",

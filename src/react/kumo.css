@@ -97,6 +97,16 @@ html body, html.dark body { color: var(--text-color-kumo-default); font-size: 14
 .status-link.text-green-600 svg { color: var(--text-color-kumo-success); }
 .status-link.text-red-600 svg { color: var(--text-color-kumo-danger); }
 .stats-card { color: var(--text-color-kumo-default); font-weight: 600; font-variant-numeric: tabular-nums; }
+.online-count { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.online-count::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-inline: 4px;
+  border-radius: 50%;
+  background-color: light-dark(#078653, #4ade99);
+  box-shadow: 0 0 0 3px light-dark(#0786531c, #4ade991c);
+}
 .nav-panel .nav-item { color: var(--text-color-kumo-default); }
 .nav-header { border-bottom: 1px solid var(--color-kumo-line); }
 
@@ -187,6 +197,7 @@ kbd {
 @media (min-width: 768px) and (max-width: 1299px) {
   .stats-card { left: 6px; width: 60px; padding: 8px 0; font-size: 11px; }
   .stats-card > div { flex-direction: column; gap: 2px; }
+  .stats-card .online-count { white-space: normal; text-align: center; gap: 5px; }
 }
 @media (max-width: 1230px) {
   .app-main { width: min(1024px, 100% - 144px); }
@@ -253,6 +264,13 @@ kbd {
     background: transparent;
     box-shadow: none;
   }
+  .app-header .stats-card:has(.online-count) {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto auto;
+    column-gap: 14px;
+  }
+  .online-count { grid-row: 1 / 3; grid-column: 2; gap: 4px; }
   .stats-card svg { width: 14px; height: 14px; }
   .stats-card hr { display: none; }
   .searchgal-provider:has(#results) .search-command-bar { width: calc(100% - 24px); justify-content: space-evenly; }
@@ -267,6 +285,20 @@ kbd {
     gap: 4px;
   }
 }
+@media (max-width: 767px) {
+  html:has(.stats-card .online-count):has(#results) { --sg-stats-row: 24px; }
+  .searchgal-provider:has(#results):has(.online-count) .search-command-bar { width: calc(100% - 24px); }
+  .searchgal-provider:has(#results) .stats-card:has(.online-count) {
+    display: flex;
+    inset-inline: 0;
+    bottom: calc(var(--sg-bar-bottom) + 48px);
+    height: var(--sg-stats-row);
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+}
 @media (width < 390px) {
   html:has(.stats-card):has(#results) { --sg-stats-row: 24px; }
   .searchgal-provider:has(#results) .stats-card {
@@ -276,7 +308,7 @@ kbd {
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 20px;
+    gap: 14px;
   }
 }
 @media (max-width: 359px) {

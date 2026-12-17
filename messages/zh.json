@@ -105,6 +105,7 @@
   "friend_exchange": "交换友链",
   "service_status": "服务状态",
   "page_views": "总访问量",
+  "online_visitors": "在线 {count} 人",
   "unique_visits": "独立访客",
   "translating": "翻译中…",
   "ai_translate": "AI 翻译",

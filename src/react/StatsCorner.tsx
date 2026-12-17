@@ -3,6 +3,7 @@ import { Link as KumoLink } from '@cloudflare/kumo/components/link'
 import { m } from '@/paraglide/messages.js'
 import { Activity, Eye, Users, Wifi, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { watchPresence } from './presence'
 
 export const statusUrl = 'https://status.searchgal.top'
 type Counts = { site_pv: number; site_uv: number }
@@ -24,7 +25,10 @@ function countVisit() {
 
 export function StatsCorner() {
   const [latency, setLatency] = useState<number | null>()
+  const [online, setOnline] = useState<number | null>(null)
   const [counts, setCounts] = useState<Counts | null>(null)
+
+  useEffect(() => watchPresence(setOnline), [])
 
   useEffect(() => {
     let active = true
@@ -49,10 +53,14 @@ export function StatsCorner() {
           <Icon size={16} /><span className="text-sm font-medium tabular-nums">{latency === undefined ? '...' : latency === null ? '--' : `${latency}ms`}</span>
         </KumoLink>
       </div>
-      {counts && <LayerCard className="stats-card fixed bottom-4 left-4 z-floating flex flex-col gap-2 px-4 py-3">
-        <div className="flex items-center gap-2"><Eye size={16} className="text-theme-primary" /><span className="sr-only">{m.page_views()}</span>{counts.site_pv}</div>
-        <hr className="border-border" />
-        <div className="flex items-center gap-2"><Users size={16} className="text-theme-primary" /><span className="sr-only">{m.unique_visits()}</span>{counts.site_uv}</div>
+      {(counts || online !== null) && <LayerCard className="stats-card fixed bottom-4 left-4 z-floating flex flex-col gap-2 px-4 py-3">
+        {online !== null && <div className="online-count">{m.online_visitors({ count: online })}</div>}
+        {counts && <>
+          {online !== null && <hr className="border-border" />}
+          <div className="flex items-center gap-2"><Eye size={16} className="text-theme-primary" /><span className="sr-only">{m.page_views()}</span>{counts.site_pv}</div>
+          <hr className="border-border" />
+          <div className="flex items-center gap-2"><Users size={16} className="text-theme-primary" /><span className="sr-only">{m.unique_visits()}</span>{counts.site_uv}</div>
+        </>}
       </LayerCard>}
     </>
   )
