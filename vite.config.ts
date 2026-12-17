@@ -4,7 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from 'node:url';
 import { devTranslation } from './scripts/vite-translation.ts';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  publicDir: mode === 'moderation' ? false : 'public',
   server: {
     host: "localhost",
     port: 5500,
@@ -42,7 +43,8 @@ export default defineConfig({
 
   // 构建优化
   build: {
-    target: 'esnext',
+    target: ['chrome124', 'firefox128', 'safari17.4'],
+    outDir: mode === 'moderation' ? 'workers/presence/dist' : 'dist',
     cssCodeSplit: true,
     sourcemap: false,
     chunkSizeWarningLimit: 600,
@@ -55,6 +57,7 @@ export default defineConfig({
       return undefined
     },
     rolldownOptions: {
+      input: mode === 'moderation' ? 'chat-admin.html' : 'index.html',
       output: {
         assetFileNames: (assetInfo) => {
           const name = assetInfo.name || '';
@@ -109,4 +112,4 @@ export default defineConfig({
   css: {
     devSourcemap: true,
   },
-});
+}));

@@ -1,7 +1,7 @@
 import { Button } from '@cloudflare/kumo/components/button'
 import { Dialog as KumoDialog } from '@cloudflare/kumo/components/dialog'
 import { m } from '@/paraglide/messages.js'
-import { BookOpen, ChevronLeft, History, Keyboard, MessageCircle, Settings, ShoppingCart, X } from 'lucide-react'
+import { BookOpen, ChevronLeft, History, Keyboard, MessageCircle, MessagesSquare, Settings, ShoppingCart, X } from 'lucide-react'
 import { animate } from 'motion/mini'
 import { usePresence, usePresenceData } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -13,6 +13,7 @@ const panels = {
   vndb: { icon: BookOpen, size: 'md:h-[800px] md:w-[900px]' },
   comments: { icon: MessageCircle, size: 'md:h-[760px] md:w-[900px]' },
   purchase: { icon: ShoppingCart, size: 'purchase-dialog' },
+  chat: { icon: MessagesSquare, size: 'chat-dialog' },
   history: { icon: History, size: 'history-dialog' },
   keyboard: { icon: Keyboard, size: 'keyboard-dialog' },
   image: { icon: null, size: 'image-dialog cursor-zoom-out items-center justify-center' },
@@ -57,11 +58,12 @@ function useDialogMotion(animations: boolean) {
   return { heading, present }
 }
 
-export function Dialog({ panel, title, children, actions, animations, onClose, getFallbackFocus }: {
+export function Dialog({ panel, title, children, actions, animations, onClose, getFallbackFocus, floating = false }: {
   panel: keyof typeof panels
   title: string
   children: ReactNode
   actions?: ReactNode
+  floating?: boolean
   animations: boolean
   onClose: () => void
   getFallbackFocus?: () => HTMLElement | null
@@ -81,7 +83,7 @@ export function Dialog({ panel, title, children, actions, animations, onClose, g
   })
   const restoreFrame = useRef(0)
   const { icon: Icon, size } = panels[panel]
-  const page = panel === 'settings' || panel === 'vndb' || panel === 'comments'
+  const page = panel === 'settings' || panel === 'vndb' || panel === 'comments' || panel === 'chat'
   const comments = panel === 'comments'
   const lightbox = panel === 'image'
 
@@ -106,7 +108,7 @@ export function Dialog({ panel, title, children, actions, animations, onClose, g
   }, [comments, onClose, present])
 
   return (
-    <KumoDialog.Root open modal={!comments && panel !== 'history'} disablePointerDismissal={comments} onOpenChange={(open, details) => {
+    <KumoDialog.Root open modal={!comments && panel !== 'history' && !floating} disablePointerDismissal={comments || floating} onOpenChange={(open, details) => {
       if (open || !present) { return }
       if (comments && details.event.target instanceof Element && details.event.target.closest('.atk-layer-wrap')) {
         details.cancel()

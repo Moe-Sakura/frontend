@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun run i18n && vite",
+    "build:admin": "bun run i18n && vite build --mode moderation",
     "build": "bun run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "bun run i18n && tsc --noEmit",

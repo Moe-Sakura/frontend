@@ -41,7 +41,7 @@ export function writeSearchLocation(
   return next
 }
 
-export type SitePanel = 'settings' | 'history' | 'comments' | 'keyboard'
+export type SitePanel = 'settings' | 'history' | 'comments' | 'chat' | 'keyboard'
 
 export function readSitePanel(params: URLSearchParams): SitePanel | null {
   const panel = params.get('panel')
@@ -49,6 +49,7 @@ export function readSitePanel(params: URLSearchParams): SitePanel | null {
     case 'settings':
     case 'history':
     case 'comments':
+    case 'chat':
     case 'keyboard':
       return panel
     default:

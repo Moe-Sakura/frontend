@@ -25,3 +25,10 @@ test('only removes consumed search parameters, keeping the panel and campaign qu
   expect(cleaned.toString()).toBe('panel=keyboard&ref=home')
   expect(hasSearchLocation(cleaned)).toBe(false)
 })
+
+test('chat links preserve the search and campaign on close', () => {
+  const base = new URLSearchParams('s=CLANNAD&ref=home')
+  const chat = writeSitePanel(base, 'chat')
+  expect(readSitePanel(chat)).toBe('chat')
+  expect(writeSitePanel(chat, null).toString()).toBe(base.toString())
+})

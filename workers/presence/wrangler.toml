@@ -12,3 +12,9 @@ class_name = "PresenceRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PresenceRoom"]
+
+[assets]
+directory = "./dist"
+binding = "ADMIN"
+run_worker_first = true
+html_handling = "none"

@@ -48,6 +48,7 @@ import './shell.css'
 
 const SettingsPanel = lazy(() => import('./SettingsPanel').then(({ SettingsPanel }) => ({ default: SettingsPanel })))
 const HistoryPanel = lazy(() => import('./HistoryPanel').then(({ HistoryPanel }) => ({ default: HistoryPanel })))
+const ChatPanel = lazy(() => import('./ChatPanel').then(({ ChatPanel }) => ({ default: ChatPanel })))
 const CommentsPanel = lazy(() => import('./CommentsPanel').then(({ CommentsPanel }) => ({ default: CommentsPanel })))
 const VndbPanel = lazy(() => import('./VndbPanel').then(({ VndbPanel }) => ({ default: VndbPanel })))
 
@@ -59,6 +60,7 @@ const panelTitles: Record<SitePanel, () => string> = {
   settings: m.panel_settings,
   history: m.history,
   comments: m.comments,
+  chat: m.chat_title,
   keyboard: m.keyboard,
 }
 
@@ -277,7 +279,7 @@ export function SearchPage() {
   useEffect(() => {
     if (!state.request || scrollTarget.current !== state.request || (!state.platforms.size && !surveyOpen)) { return }
     if (state.status !== 'complete' && state.platforms.size < 3) { return }
-    if (panel) { scrollTarget.current = null; return }
+    if (panel && (panel !== 'chat' || horizontalTools)) { scrollTarget.current = null; return }
     // 等搜索框的焦点滚动和邀请卡布局完成，避免 Firefox 把视口拉回输入框。
     const frame = window.requestAnimationFrame(() => {
       if (scrollTarget.current !== state.request) { return }
@@ -285,7 +287,7 @@ export function SearchPage() {
       document.getElementById('results')?.scrollIntoView({ behavior: animations ? 'smooth' : 'instant' })
     })
     return () => window.cancelAnimationFrame(frame)
-  }, [animations, panel, state.request, state.status, state.platforms.size, surveyOpen])
+  }, [animations, horizontalTools, panel, state.request, state.status, state.platforms.size, surveyOpen])
 
   useEffect(() => {
     const request = state.request
@@ -417,7 +419,7 @@ export function SearchPage() {
         <div className="wallpaper-overlay absolute inset-0 z-backdrop" />
       </div>
       <header className="app-header">
-        <StatsCorner />
+        <StatsCorner onChat={() => { void navigate(panelTarget('chat'), { state: sitePanelState }) }} />
         <Toolbar className="top-toolbar" aria-label={m.site_title()}>
           {background && <Toolbar.Button type="button" shape="square" className="toolbar-button" aria-label={m.background_save()} onClick={() => { void saveBackground() }}><Download size={20} /></Toolbar.Button>}
           {state.platforms.size > 0 && <Toolbar.Button type="button" shape="square" className="toolbar-button" aria-label={m.share()} onClick={() => { void shareSearch() }}><Share2 size={20} /></Toolbar.Button>}
@@ -434,7 +436,7 @@ export function SearchPage() {
         {manualImage && <KumoLink href={manualImage} target="_blank" rel="noopener noreferrer">{m.save_original()}</KumoLink>}
         <Button type="button" size="sm" variant="secondary" onClick={() => { setManualShare(''); setManualImage('') }}>{m.close()}</Button>
       </div>}
-      <main className="app-main">
+      <main className="app-main" data-chat-open={panel === 'chat' || undefined}>
         <div className="search-region">
           <div className="search-content">
             <motion.h1 className="search-title" {...enter(animations, -20)}>{m.site_title()}</motion.h1>
@@ -539,6 +541,7 @@ export function SearchPage() {
             <Dialog
               key={panel}
               panel={panel}
+              floating={panel === 'chat' && !horizontalTools}
               actions={panel === 'settings' && <Button type="submit" form="site-settings" size="sm" variant="primary">{m.save_settings()}</Button>}
               title={panelTitles[panel]()}
               animations={animations}
@@ -566,6 +569,7 @@ export function SearchPage() {
                   closePanel()
                   window.requestAnimationFrame(() => inputRef.current?.focus())
                 }} />}
+                {panel === 'chat' && <ChatPanel />}
                 {panel === 'comments' && <CommentsPanel hash={location.hash} />}
                 {panel === 'keyboard' && <div className="max-h-[60dvh] space-y-4 px-5 py-4">{SHORTCUT_GROUPS.map(({ id, label, icon: GroupIcon, items }) => <section key={id}>
                   <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"><GroupIcon size={12} />{label()}</h3>

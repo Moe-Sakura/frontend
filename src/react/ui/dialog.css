@@ -27,7 +27,23 @@
 .history-dialog time { white-space: nowrap; }
 .history-dialog button svg { width: 15px; height: 15px; }
 .history-dialog li button:first-of-type { width: auto; }
-.page-dialog > .custom-scrollbar { background: var(--color-kumo-recessed); }
+/* Portal 不继承页面容器的配色。在弹窗自身绘制底板，内容只叠一层轻微对比色。
+   不依赖 Kumo 的 light-dark、颜色混合或背景滤镜。图片查看器保留独立遮罩。 */
+.sg-dialog:not(.image-dialog), .sg-confirm-dialog {
+  background-color: rgba(255, 255, 255, .85);
+  color: rgb(30, 41, 59);
+}
+:root[data-mode='dark'] :is(.sg-dialog:not(.image-dialog), .sg-confirm-dialog) {
+  background-color: rgba(30, 41, 59, .88);
+  color: rgb(241, 245, 249);
+}
+.page-dialog > .custom-scrollbar { background-color: rgba(71, 85, 105, .06); }
+.sg-dialog :is(.panel-card, .purchase-store, .purchase-resume, #Comments) {
+  background-color: rgba(255, 255, 255, .65);
+}
+:root[data-mode='dark'] .sg-dialog :is(.panel-card, .purchase-store, .purchase-resume, #Comments) {
+  background-color: rgba(15, 23, 42, .48);
+}
 .sg-dialog .sg-image-button { padding: 0; min-width: 0; width: 100%; height: auto; display: block; }
 .sg-dialog .sg-image-button > span { display: contents; }
 .sg-dialog .sg-image-button img { display: block; }
@@ -72,11 +88,16 @@
   --at-color-main: var(--sg-accent);
   --at-color-font: var(--text-color-kumo-default);
   --at-color-meta: var(--text-color-kumo-subtle);
-  --at-color-bg: var(--color-kumo-base);
-  --at-color-bg-light: var(--color-kumo-tint);
-  --at-color-bg-grey: var(--color-kumo-fill);
+  --at-color-bg: rgba(255, 255, 255, .85);
+  --at-color-bg-light: rgba(241, 245, 249, .8);
+  --at-color-bg-grey: rgba(226, 232, 240, .8);
   --at-color-border: var(--color-kumo-line);
   --at-color-red: var(--text-color-kumo-danger);
+}
+:root[data-mode='dark'] :is(#Comments, .atk-layer-wrap) {
+  --at-color-bg: rgba(30, 41, 59, .88);
+  --at-color-bg-light: rgba(51, 65, 85, .8);
+  --at-color-bg-grey: rgba(71, 85, 105, .8);
 }
 @media (min-width: 640px) {
   [data-vndb-section='overview'] .sg-image-button { width: 160px; }

@@ -1,7 +1,7 @@
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Link as KumoLink } from '@cloudflare/kumo/components/link'
 import { m } from '@/paraglide/messages.js'
-import { Activity, Eye, Users, Wifi, WifiOff } from 'lucide-react'
+import { Activity, Eye, MessagesSquare, Users, Wifi, WifiOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { watchPresence } from './presence'
 
@@ -23,7 +23,7 @@ function countVisit() {
   return visits
 }
 
-export function StatsCorner() {
+export function StatsCorner({ onChat }: { onChat: () => void }) {
   const [latency, setLatency] = useState<number | null>()
   const [online, setOnline] = useState<number | null>(null)
   const [counts, setCounts] = useState<Counts | null>(null)
@@ -53,15 +53,20 @@ export function StatsCorner() {
           <Icon size={16} /><span className="text-sm font-medium tabular-nums">{latency === undefined ? '...' : latency === null ? '--' : `${latency}ms`}</span>
         </KumoLink>
       </div>
-      {(counts || online !== null) && <LayerCard className="stats-card fixed bottom-4 left-4 z-floating flex flex-col gap-2 px-4 py-3">
-        {online !== null && <div className="online-count">{m.online_visitors({ count: online })}</div>}
+      <LayerCard className="stats-card fixed bottom-4 left-4 z-floating flex flex-col gap-2 px-4 py-3">
+        <button type="button" className="online-count" data-panel-trigger="chat" aria-haspopup="dialog" onClick={onChat}
+          title={m.chat_title()} data-online={online !== null}
+          aria-label={online === null ? m.chat_title() : `${m.online_visitors({ count: online })} · ${m.chat_title()}`}>
+          <span>{online === null ? m.chat_title() : m.online_visitors({ count: online })}</span>
+          <MessagesSquare size={16} aria-hidden="true" />
+        </button>
         {counts && <>
-          {online !== null && <hr className="border-border" />}
+          <hr className="border-border" />
           <div className="flex items-center gap-2"><Eye size={16} className="text-theme-primary" /><span className="sr-only">{m.page_views()}</span>{counts.site_pv}</div>
           <hr className="border-border" />
           <div className="flex items-center gap-2"><Users size={16} className="text-theme-primary" /><span className="sr-only">{m.unique_visits()}</span>{counts.site_uv}</div>
         </>}
-      </LayerCard>}
+      </LayerCard>
     </>
   )
 }
