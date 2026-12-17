@@ -89,3 +89,58 @@ it('可见标签页共用一个连接，跟随页提交由持锁页上报，双�
   a.dispose()
   expect(channels.size).toBe(0)
 })
+
+it('协商进出场，只展示有效事件，私密时立即停止公开', () => {
+  setup()
+  let privateMode = true
+  vi.stubGlobal('localStorage', { getItem: () => privateMode ? '1' : '0' })
+  const visit = vi.fn()
+  window.addEventListener('sg:visit', visit)
+  const update = vi.fn()
+  const tab = watchPresence(update)
+  const socket = Socket.sockets[0] as Socket
+  socket.open()
+  const packet = { online: 3, game: 1, patch: 2, visits: true }
+  socket.receive(JSON.stringify(packet))
+  expect(socket.sent).toEqual([])
+  privateMode = false
+  window.dispatchEvent(new Event('sg:private'))
+  expect(socket.sent[0]).toMatch(/^visit:[0-9a-f-]{36}:$/)
+  socket.receive(JSON.stringify({ ...packet, events: [
+    ...Array.from({ length: 20 }, () => ({ event: 'join', country: 'JP', region: '', city: 'Tokyo', device: 'Android', browser: 'Chrome 143' })),
+    { event: 'unknown' },
+  ] }))
+  expect(visit).toHaveBeenCalledTimes(20)
+  expect(update).toHaveBeenLastCalledWith({ online: 3, game: 1, patch: 2 })
+  privateMode = true
+  window.dispatchEvent(new Event('sg:private'))
+  expect(socket.sent[1]).toBe('quiet')
+  tab.dispose()
+})
+
+it('开启或关闭型号共享只更新当前访问，旧服务和私密状态不接收型号', async () => {
+  setup()
+  let share = true
+  const getHighEntropyValues = vi.fn(async () => ({ platformVersion: '16.0.0', model: 'Pixel 9' }))
+  Object.assign(navigator, { userAgentData: { platform: 'Android', getHighEntropyValues } })
+  vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'sg:danmaku:share-model' && share ? '1' : '0' })
+  const tab = watchPresence(vi.fn())
+  const socket = Socket.sockets[0] as Socket
+  socket.open()
+  socket.receive('{"online":1,"game":0,"patch":0,"visits":true,"models":true}')
+  await vi.advanceTimersByTimeAsync(2)
+  expect(socket.sent[0]).toMatch(/^visit:[0-9a-f-]{36}:16:Pixel 9$/)
+  share = false
+  window.dispatchEvent(new Event('sg:private'))
+  await vi.advanceTimersByTimeAsync(2)
+  expect(socket.sent[1]).toBe(socket.sent[0]?.replace(':Pixel 9', ''))
+  share = true
+  socket.close()
+  await vi.advanceTimersByTimeAsync(3000)
+  const old = Socket.sockets[1] as Socket
+  old.open()
+  old.receive('{"online":1,"game":0,"patch":0,"visits":true}')
+  await vi.advanceTimersByTimeAsync(2)
+  expect(old.sent[0]).toMatch(/^visit:[0-9a-f-]{36}:16$/)
+  tab.dispose()
+})

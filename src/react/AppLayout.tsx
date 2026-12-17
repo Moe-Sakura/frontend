@@ -457,7 +457,7 @@ export function AppLayout() {
   const index = pages.findIndex(({ to }) => activePath === to || activePath.startsWith(`${to}/`))
   const step = player ? pages.length : index + (path.endsWith('/purchase') ? 0.75 : detail ? 0.5 : 0)
   const nav = useNavigationMotion(index, animations)
-  return <StatsProvider><MusicProvider ref={music} hidden={community}>
+  return <StatsProvider animations={animations}><MusicProvider ref={music} hidden={community}>
     <div dir={getTextDirection(locale)} className="searchgal-provider min-h-screen relative" data-page={page} data-wallpaper={Boolean(background)} data-animations={animations ? 'on' : 'off'}
       onPointerDownCapture={animations ? ripple : undefined}>
       <div id="background-container" className="fixed inset-0 z-background overflow-hidden gpu-layer">

@@ -113,7 +113,7 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
   onSave: (settings: UserSettings) => void
 }) {
   const [draft, setDraft] = useState(settings)
-  const { hidden, privateSearch, setVisible, setPrivateSearch } = useDanmakuPreferences()
+  const { hidden, privateSearch, shareModel, setVisible, setPrivateSearch, setShareModel } = useDanmakuPreferences()
   const previousApi = useRef(settings.customApi)
   useEffect(() => {
     const previous = previousApi.current
@@ -227,9 +227,14 @@ export function SettingsPanel({ settings, appearance: look, locale, onLocaleChan
               setPrivateSearch(checked)
               if (checked) { playToggleOn() } else { playToggleOff() }
             }} />
+            <Switch label={m.sea_model()} checked={!privateSearch && shareModel} disabled={privateSearch}
+              onCheckedChange={checked => {
+                setShareModel(checked)
+                if (checked) { playToggleOn() } else { playToggleOff() }
+              }} />
           </div>
           <p className="text-xs text-muted-foreground sm:text-sm">
-            {m.sea_display_hint()} {privateSearch ? m.sea_private_hint() : m.sea_hint()}
+            {m.sea_display_hint()} {privateSearch ? m.sea_private_hint() : m.sea_hint()} {!privateSearch && m.sea_model_hint()}
           </p>
           {preview && !hidden && <DanmakuPreview animations={draft.enableAnimations && !window.matchMedia('(prefers-reduced-motion: reduce)').matches} />}
         </div>

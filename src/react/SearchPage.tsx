@@ -55,7 +55,7 @@ export function SearchPage() {
               const request = submitSearch(draft.query)
               if (request) {
                 recordSearch(request.mode)
-                danmaku.current?.publish(request.query)
+                danmaku.current?.publish(request.query, request.mode)
               }
             }}>
               <div className="search-controls">

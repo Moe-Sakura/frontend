@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from 'node:url';
+import { sourceNotice } from './scripts/source.ts'
 import { devTranslation } from './scripts/vite-translation.ts';
 
 export default defineConfig(({ mode }) => ({
@@ -30,6 +31,7 @@ export default defineConfig(({ mode }) => ({
         }
       },
     },
+    sourceNotice(),
     devTranslation(),
     react(),
     tailwindcss(),
@@ -80,6 +82,10 @@ export default defineConfig(({ mode }) => ({
               return 'react-core';
             }
             if (id.includes('/@cloudflare/kumo/') || id.includes('/@base-ui/') || id.includes('/@phosphor-icons/')) {
+              return undefined;
+            }
+            // 图表只在打开统计面板时加载，避免并入首页的 vendor。
+            if (/\/node_modules\/(?:recharts|victory-vendor|d3-[^/]+|react-redux|redux(?:-thunk)?|@reduxjs|immer|decimal\.js-light|es-toolkit|internmap)\//.test(id)) {
               return undefined;
             }
             if (id.includes('/artalk/')) {

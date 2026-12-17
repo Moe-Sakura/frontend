@@ -1,38 +1,52 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { fetchSites, readSites, resolveSiteFilter, saveSites } from './siteSelection'
+import { fetchSites, readExclusions, resolveSiteFilter, saveExclusions } from './siteSelection'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-it('默认全选，分模式保存，恢复全选后新站点也能参与', () => {
+function storage() {
   const values = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => values.get(key),
     setItem: (key: string, value: string) => values.set(key, value),
     removeItem: (key: string) => values.delete(key),
   })
-  expect(readSites('game')).toBeUndefined()
-  saveSites('game', ['乙'])
-  expect(readSites('patch')).toBeUndefined()
-  saveSites('patch', ['丙'])
-  expect(readSites('game')).toEqual(['乙'])
-  saveSites('game', undefined)
-  expect(readSites('game')).toBeUndefined()
-  expect(readSites('patch')).toEqual(['丙'])
+  return values
+}
+
+it('只存取消的站点，游戏和补丁分开，新增来源自动勾选', () => {
+  const values = storage()
+  expect(readExclusions('game')).toEqual([])
+  saveExclusions('game', ['乙'])
+  expect(JSON.parse(values.get('searchgal_search_sites:game') ?? '')).toEqual({ excluded: ['乙'] })
+  expect(readExclusions('patch')).toEqual([])
+  expect(resolveSiteFilter(readExclusions('game'), ['甲', '乙', '丙']).selected).toEqual(['甲', '丙'])
+  saveExclusions('patch', ['丙'])
+  saveExclusions('game', [])
+  expect(readExclusions('game')).toEqual([])
+  expect(readExclusions('patch')).toEqual(['丙'])
 })
 
-it('按当前节点的可用站点数显示筛选，单站模式不会被旧选择挡住', () => {
-  const saved = ['乙']
-  expect(resolveSiteFilter(undefined, undefined)).toEqual({ selected: undefined, showPicker: false, ready: true })
-  expect(resolveSiteFilter(undefined, ['甲'])).toEqual({ selected: undefined, showPicker: false, ready: true })
-  expect(resolveSiteFilter(saved, ['甲'])).toEqual({ selected: undefined, showPicker: false, ready: true })
-  expect(resolveSiteFilter(saved, ['甲', '乙'])).toEqual({ selected: ['乙'], showPicker: true, ready: true })
-  expect(resolveSiteFilter(undefined, ['甲', '乙'])).toEqual({ selected: undefined, showPicker: true, ready: true })
+it('旧版勾选名单按旧站点清单迁移，即使站点在升级前加入也不会被误排除', () => {
+  const values = storage()
+  values.set('searchgal_search_sites:game', JSON.stringify(['WVN', 'VNS']))
+  const excluded = readExclusions('game')
+  expect(excluded).toHaveLength(26)
+  expect(resolveSiteFilter(excluded, ['WVN', 'TouchGal', '新站']).selected).toEqual(['WVN', '新站'])
+  expect(readExclusions('game')).toEqual(excluded)
+  expect(JSON.parse(values.get('searchgal_search_sites:game') ?? '')).toEqual({ excluded })
 })
 
-it('旧节点或多站清单缺少已选站点时，不自动放大搜索范围', () => {
+it('没有被排除的站点时恢复全选，站点重新上线后仍尊重原来的排除', () => {
+  expect(resolveSiteFilter([], undefined)).toEqual({ selected: undefined, showPicker: false, ready: true })
+  expect(resolveSiteFilter(['乙'], ['甲'])).toEqual({ selected: undefined, showPicker: false, ready: true })
+  expect(resolveSiteFilter(['乙'], ['甲', '丙'])).toEqual({ selected: undefined, showPicker: true, ready: true })
+  expect(resolveSiteFilter(['乙'], ['甲', '乙'])).toEqual({ selected: ['甲'], showPicker: true, ready: true })
+})
+
+it('清单缺失或所有可用来源都已取消时不误搜全站', () => {
   expect(resolveSiteFilter(['甲'], undefined).ready).toBe(false)
-  expect(resolveSiteFilter([], ['甲', '乙']).ready).toBe(false)
-  expect(resolveSiteFilter(['乙', '甲'], ['甲', '丙']).ready).toBe(false)
+  expect(resolveSiteFilter(['甲'], ['甲']).ready).toBe(false)
+  expect(resolveSiteFilter(['乙', '甲'], ['甲', '乙']).ready).toBe(false)
 })
 
 it.each([['game', 'gal'], ['patch', 'patch']] as const)('从当前节点获取 %s 可用站点', async (mode, path) => {

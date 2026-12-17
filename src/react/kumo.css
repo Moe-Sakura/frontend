@@ -236,9 +236,10 @@ html body, html.dark body { color: var(--text-color-kumo-default); font-size: 14
   border-inline-start: 1px solid var(--sg-line);
 }
 .search-stats strong { font-size: 13px; font-weight: 600; color: var(--text-color-kumo-default); }
-.search-stats > div svg { color: var(--sg-accent); }
-.search-stats a:is(:hover, :focus-visible) { background: var(--nav-tint); }
-.search-stats a:focus-visible { outline: 2px solid var(--sg-accent); }
+.search-stats > button { cursor: pointer; font: inherit; }
+.search-stats > :is(div, button) svg { color: var(--sg-accent); }
+.search-stats :is(a, button):is(:hover, :focus-visible) { background: var(--nav-tint); }
+.search-stats :is(a, button):focus-visible { outline: 2px solid var(--sg-accent); }
 .online-dot {
   width: 8px;
   height: 8px;

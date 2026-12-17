@@ -49,10 +49,9 @@ it('生产两站共享大厅，开发站分离，不能靠参数越过来源限�
   expect(await route('https://example.org', '/chat').status).toBe(403)
 })
 
-function chat() {
+function chat(db = new DatabaseSync(':memory:')) {
   vi.stubGlobal('WebSocket', { OPEN: 1 })
   vi.stubGlobal('WebSocketRequestResponsePair', class {})
-  const db = new DatabaseSync(':memory:')
   const sql = { exec(query, ...params) {
     const stmt = db.prepare(query)
     const rows = stmt.all(...params)
@@ -446,19 +445,19 @@ it('弹幕共享大厅的禁言范围，内部握手不接受来访者提供的�
     headers: { Origin: 'https://www.searchgal.top', Upgrade: 'websocket', 'CF-Connecting-IP': '192.0.2.4',
       'User-Agent': 'Android 13; Firefox/134', 'X-Bubble-Profile': 'untrusted' },
   })
-  request.cf = { city: '上海' }
+  request.cf = { country: 'CN', region: 'Shanghai', city: '上海', postalCode: 'private' }
   const ROOMS = { idFromName: name => name, get: () => ({ fetch: req => req.headers }) }
   const headers = await worker.fetch(request, { ROOMS, CHAT_IP_KEY: 'a'.repeat(32) })
-  expect(JSON.parse(decodeURIComponent(headers.get('X-Bubble-Profile')))).toEqual({ city: '上海', device: 'Android', browser: 'Firefox' })
+  expect(JSON.parse(decodeURIComponent(headers.get('X-Bubble-Profile')))).toEqual({ country: 'CN', region: 'Shanghai', city: '上海', device: 'Android 13', browser: 'Firefox 134' })
   expect(headers.has('User-Agent')).toBe(false)
   expect(headers.has('CF-Connecting-IP')).toBe(false)
 })
 
 it('弹幕只广播给订阅者，既不进入聊天计数或历史，也不绕开 IP 禁言与冷却', async () => {
   const { ctx, room, a, b, db } = chat()
-  const profile = { city: 'Shanghai', device: 'Android', browser: 'Firefox' }
+  const profile = { country: 'CN', region: 'Shanghai', city: 'Shanghai', device: 'Android', browser: 'Firefox 145' }
   const feed = () => {
-    let attachment = { feed: true, ipKey: 'feed-net', next: 0, profile }
+    let attachment = { feed: true, site: 'www', ipKey: 'feed-net', next: 0, profile: { ...profile, model: 'Pixel 9' } }
     return { readyState: 1, send: vi.fn(), close: vi.fn(), deserializeAttachment: () => attachment, serializeAttachment: next => { attachment = next } }
   }
   const user = feed()
@@ -469,19 +468,114 @@ it('弹幕只广播给订阅者，既不进入聊天计数或历史，也不绕�
   room.webSocketMessage(a, JSON.stringify({ type: 'say', name: '', text: 'chat' }))
   expect(user.send).not.toHaveBeenCalled()
   const key = crypto.randomUUID()
-  const msg = JSON.stringify({ key, query: '夏日口袋', city: 'spoofed', name: 'guest', browser: 'bad' })
+  const msg = JSON.stringify({ key, query: '夏日口袋', mode: 'patch', country: 'US', region: 'bad', platformMajor: 15, device: 'spoofed', city: 'spoofed', name: 'guest', browser: 'bad' })
   await room.webSocketMessage(user, JSON.stringify({ key, query: 'abc@example.org' }))
   expect(other.send).not.toHaveBeenCalled()
   await room.webSocketMessage(user, msg)
-  expect(JSON.parse(other.send.mock.calls[0][0])).toEqual({ ...profile, query: '夏日口袋' })
+  expect(JSON.parse(other.send.mock.calls[0][0])).toEqual({ ...profile, device: 'Android 15', query: '夏日口袋' })
   expect(a.received).toHaveLength(2)
   expect(room.page().messages.map(m => m.text)).toEqual(['chat'])
-  await room.webSocketMessage(user, msg)
+  await room.webSocketMessage(user, JSON.stringify({ key, query: '白色相簿', mode: 'game' }))
+  expect(other.send).toHaveBeenCalledTimes(1)
   expect(user.send).toHaveBeenLastCalledWith('limited')
   db.prepare('INSERT INTO ip_mutes VALUES (?,?,?,?,?)').run('feed-net', 3, 's', 'n', Date.now() + 10000)
   await room.webSocketMessage(other, msg)
-  expect(other.send.mock.calls.map(([data]) => data)).toHaveLength(2)
+  expect(other.send).toHaveBeenCalledTimes(2)
   expect(other.send).toHaveBeenLastCalledWith('limited')
+  expect(room.queries('www', 'game').entries).toEqual([])
+  expect(room.queries('www', 'patch')).toEqual({ next: null, entries: [{ query: '夏日口袋', at: expect.any(Number), profile: { ...profile, device: 'Android 15' } }] })
+  expect(room.queries('sg', 'patch')).toEqual({ entries: [], next: null })
+  db.close()
+})
+
+it('搜索弹幕每连接冷却四秒，同一访客的多条连接共享三十秒总额度', async () => {
+  vi.useFakeTimers()
+  const { room, a, b, db } = chat()
+  const profile = { country: 'JP', region: '', city: '', device: '', browser: '' }
+  for (const socket of [a, b]) {
+    socket.serializeAttachment({ feed: true, site: 'www', ipKey: 'feed-net', profile })
+    socket.send = vi.fn()
+  }
+  const key = crypto.randomUUID()
+  const send = (socket, query) => room.webSocketMessage(socket, JSON.stringify({ key, query, mode: 'game' }))
+  const terms = () => room.queries('www', 'game').entries.map(row => row.query)
+  await Promise.all([send(a, '一'), send(a, '连续提交')])
+  // 并发请求的限流回执可能早于第一条弹幕的异步广播。
+  expect(a.send).toHaveBeenCalledTimes(2)
+  expect(a.send).toHaveBeenCalledWith('limited')
+  expect(terms()).toEqual(['一'])
+  await send(b, '二')
+  vi.advanceTimersByTime(3999)
+  await send(a, '窗口未到')
+  expect(terms()).toEqual(['二', '一'])
+  vi.advanceTimersByTime(1)
+  await send(a, '三')
+  await send(b, '四')
+  vi.advanceTimersByTime(4000)
+  await send(a, '五')
+  await send(b, '超出总限额')
+  expect(b.send).toHaveBeenLastCalledWith('limited')
+  expect(terms()).toEqual(['五', '四', '三', '二', '一'])
+  vi.advanceTimersByTime(22000)
+  await send(b, '六')
+  expect(terms()[0]).toBe('六')
+  db.close()
+})
+
+it('同一房间可广播超过 45 条搜索弹幕，不再读写旧的房间限额', async () => {
+  vi.useFakeTimers()
+  const { room, a, b, db, socket } = chat()
+  const profile = { country: '', region: '', city: '', device: '', browser: '' }
+  for (let i = 0; i < 48; i++) {
+    const sender = socket(String(i))
+    sender.serializeAttachment({ feed: true, site: 'www', ipKey: 'network-' + Math.floor(i / 12), profile })
+    await room.webSocketMessage(sender, JSON.stringify({ key: crypto.randomUUID(), query: '作品' + i, mode: 'game' }))
+  }
+  expect(a.received).toHaveLength(48)
+  expect(b.received[45].query).toBe('作品45')
+  expect(room.queries('www', 'game').entries).toHaveLength(48)
+  const roomKey = 'danmaku/room'
+  expect(db.prepare('SELECT n FROM budgets WHERE k=?').get(roomKey)).toBeUndefined()
+  const now = Date.now()
+  db.prepare('INSERT INTO budgets(k,n,expires) VALUES(?,?,?)').run(roomKey, 45, now + 30000)
+  expect(room.budgets.take('danmaku', { ipKey: 'new', actor: 'new' }, now)).toEqual({ network: 1, visitor: 1 })
+  expect(db.prepare('SELECT n FROM budgets WHERE k=?').get(roomKey).n).toBe(45)
+  db.close()
+})
+
+it('弹幕继续按 IP 和访客独立计数，聊天的房间上限不变', () => {
+  const { room, ctx, db } = chat()
+  const now = Date.now()
+  const take = (ipKey, actor) => room.budgets.take('danmaku', { ipKey, actor }, now)
+  for (let i = 0; i < 12; i++) {
+    expect(take('one', String(i))).toEqual({ network: i + 1, visitor: 1 })
+  }
+  expect(take('one', 'other')).toBeNull()
+  for (let i = 0; i < 5; i++) {
+    expect(take('ip' + i, 'other')).toEqual({ network: 1, visitor: i + 1 })
+  }
+  const wake = new PresenceRoom(ctx, room.env)
+  expect(wake.budgets.take('danmaku', { ipKey: 'two', actor: 'other' }, now)).toBeNull()
+  expect(wake.budgets.take('danmaku', { ipKey: 'one', actor: 'fresh' }, now)).toBeNull()
+  expect(wake.budgets.take('danmaku', { ipKey: 'one', actor: 'other' }, now + 30000)).toEqual({ network: 1, visitor: 1 })
+  for (let i = 0; i < 100; i++) {
+    expect(room.budgets.take('say', { ipKey: String(i), actor: String(i) }, now)).toBeTruthy()
+  }
+  expect(room.budgets.take('say', { ipKey: 'fresh', actor: 'fresh' }, now)).toBeNull()
+  db.close()
+})
+
+it('同一批超过十二条进出场事件完整合并广播', () => {
+  vi.useFakeTimers()
+  const { room, a, db } = chat()
+  a.serializeAttachment({ stats: true, profile: {} })
+  for (let i = 0; i < 20; i++) {
+    room.visitEvent({ profile: { city: String(i) } }, i % 2 ? 'join' : 'leave')
+  }
+  vi.advanceTimersByTime(151)
+  expect(a.received).toHaveLength(1)
+  expect(a.received[0].events).toHaveLength(20)
+  expect(a.received[0].events[0]).toEqual({ city: '0', event: 'leave' })
   db.close()
 })
 
@@ -537,5 +631,167 @@ it('统计通道拒绝携带查询词或指定增量，按地址合并限流', (
   vi.advanceTimersByTime(10001)
   room.webSocketMessage(b, 'game')
   expect(room.searchTotals()).toEqual({ game: 2, patch: 20 })
+  db.close()
+})
+
+it('历史读取按来源隔离，不建立连接，拒绝用户自选站点和额外查询参数', async () => {
+  const { room, db } = chat()
+  const mock = vi.fn((id, request) => room.fetch(request))
+  const ROOMS = { idFromName: name => name, get: id => ({ fetch: request => mock(id, request) }) }
+  const history = (path, origin = 'https://sg.saop.cc') => worker.fetch(new Request('https://online.searchgal.top/stats/' + path,
+    { headers: { origin, 'CF-Connecting-IP': '192.0.2.15', 'X-Chat-IP-Key': 'fake' } }), { ROOMS, CHAT_IP_KEY: 'a'.repeat(32) })
+  expect((await history('history', 'https://other.example')).status).toBe(403)
+  expect((await history('visitors?site=www')).status).toBe(404)
+  expect(mock).not.toHaveBeenCalled()
+  room.saveQuery('www', 'game', '主站', Date.now())
+  const terms = await history('queries/game')
+  expect(mock.mock.calls[0][0]).toBe('chat:public')
+  expect(await terms.json()).toEqual({ entries: [], next: null })
+  expect(terms.headers.get('Access-Control-Allow-Origin')).toBe('https://sg.saop.cc')
+  expect(terms.headers.get('Cache-Control')).toBe('no-store')
+  expect(await (await history('visitors')).json()).toEqual({ active: [], recent: [], next: null })
+  expect(mock.mock.calls[1][0]).toBe('sg')
+  expect(mock.mock.calls[1][1].headers.has('Upgrade')).toBe(false)
+  expect((await history('queries/game', 'https://dev.searchgal.top')).status).toBe(200)
+  expect(mock.mock.calls[2][0]).toBe('chat:dev')
+  expect((await history('queries/game?before=3')).status).toBe(200)
+  for (const cursor of ['foo', '0', '5&before=1', '3.5', '1&site=www', '9999999999999999']) {
+    expect((await history('history?before=' + cursor)).status).toBe(404)
+  }
+  db.close()
+})
+
+it('当前名单和历史使用随机编号，快速重连不刷屏，静默离开不留记录', () => {
+  vi.useFakeTimers()
+  const { room, ctx, a, b, db } = chat()
+  const profile = { country: 'US', region: 'California', city: 'Los Angeles', device: 'Windows', browser: 'Chrome 143' }
+  const auth = { stats: true, ipKey: 'secret', profile }
+  a.serializeAttachment(auth)
+  b.serializeAttachment(auth)
+  const token = crypto.randomUUID()
+  room.webSocketMessage(a, 'visit:' + token + ':15')
+  vi.advanceTimersByTime(151)
+  const open = room.visitors().active
+  expect(open).toEqual([{ id: expect.stringMatching(/^[a-f0-9]{8}$/), joined: expect.any(Number), profile: { ...profile, device: 'Windows 11' } }])
+  expect(b.received.at(-1).events).toEqual([{ ...profile, device: 'Windows 11', event: 'join' }])
+  room.webSocketClose(a)
+  ctx.getWebSockets = () => [b]
+  vi.advanceTimersByTime(2300)
+  room.webSocketMessage(b, 'visit:' + token + ':15')
+  expect(room.visitors().active).toEqual(open)
+  vi.advanceTimersByTime(3000)
+  expect(b.received.flatMap(msg => msg.events ?? [])).toHaveLength(1)
+  expect(room.visitors().recent).toEqual([])
+  a.serializeAttachment(auth)
+  ctx.getWebSockets = () => [a]
+  room.webSocketClose(b)
+  vi.advanceTimersByTime(4200)
+  expect(a.received.at(-1).events).toEqual([{ ...profile, device: 'Windows 11', event: 'leave' }])
+  const wake = new PresenceRoom(ctx, room.env)
+  const list = wake.visitors()
+  expect(list.recent).toEqual([{ ...open[0], departed: expect.any(Number) }])
+  expect(JSON.stringify(list)).not.toContain('secret')
+  expect(JSON.stringify(list)).not.toContain(token)
+  wake.webSocketMessage(a, 'visit:' + token + ':15')
+  wake.webSocketMessage(a, 'quiet')
+  expect(wake.visitors().active).toEqual([])
+  wake.webSocketClose(a)
+  vi.advanceTimersByTime(5000)
+  expect(wake.visitors().recent).toHaveLength(1)
+  vi.setSystemTime(Date.now() + 365 * 86400000)
+  expect(wake.visitors().recent).toHaveLength(1)
+  for (let n = 0; n < 55; n++) {
+    db.prepare('INSERT INTO visitor_history(visitor,departed) VALUES(?,?)').run(JSON.stringify({ ...open[0], id: String(n) }), Date.now())
+  }
+  const latest = wake.visitors()
+  expect(latest.recent).toHaveLength(50)
+  const earlier = wake.visitors(latest.next)
+  expect(earlier.recent).toHaveLength(6)
+  expect(earlier.recent.at(-1).id).toBe(open[0].id)
+  expect(earlier.next).toBeNull()
+  db.close()
+})
+
+it('旧搜索词不补填访客资料，新记录只保存该次弹幕公开的地区、机型、系统和浏览器', async () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE public_queries (id INTEGER PRIMARY KEY, site TEXT NOT NULL, mode TEXT NOT NULL, query TEXT NOT NULL, at INTEGER NOT NULL)')
+  db.prepare('INSERT INTO public_queries(site,mode,query,at) VALUES(?,?,?,?)').run('www', 'game', '旧记录', 1)
+  const { room, ctx, a } = chat(db)
+  const profile = { country: 'JP', region: 'Tokyo', city: 'Shibuya', device: 'Android', browser: 'Chrome 145' }
+  a.serializeAttachment({ feed: true, site: 'www', ipKey: 'test-network', profile, next: 0 })
+  const key = crypto.randomUUID()
+  await room.webSocketMessage(a, JSON.stringify({ key, mode: 'game', query: '新记录', platformMajor: 16, model: 'SM-S9280', city: 'forged' }))
+  const wake = new PresenceRoom(ctx, room.env)
+  const visible = { ...profile, device: 'Android 16', model: 'Samsung Galaxy S24 Ultra' }
+  expect(wake.queries('www', 'game')).toEqual({ entries: [
+    { query: '新记录', at: expect.any(Number), profile: visible },
+    { query: '旧记录', at: 1 },
+  ], next: null })
+  expect(JSON.parse(db.prepare('SELECT profile FROM public_queries WHERE id=2').get().profile)).toEqual(visible)
+  expect(wake.queries('www', 'patch').entries).toEqual([])
+  expect(wake.queries('sg', 'game').entries).toEqual([])
+  db.close()
+})
+
+it('公开词永久存储，翻页不串站点和模式，插入新词不打乱旧页', () => {
+  const { room, db } = chat()
+  for (let i = 0; i < 55; i++) { room.saveQuery('www', 'game', '词' + i, Date.now()) }
+  room.saveQuery('sg', 'patch', '镜像', Date.now())
+  room.saveQuery('www', 'ignored', '不应写入', Date.now())
+  const latest = room.queries('www', 'game')
+  expect(latest.entries).toHaveLength(50)
+  expect(latest.entries[0].query).toBe('词54')
+  room.saveQuery('www', 'game', '新词', Date.now())
+  const earlier = room.queries('www', 'game', latest.next)
+  expect(earlier.entries.map(row => row.query)).toEqual(['词4', '词3', '词2', '词1', '词0'])
+  expect(earlier.next).toBeNull()
+  expect(db.prepare('SELECT count(*) AS n FROM public_queries').get().n).toBe(57)
+  db.close()
+})
+
+it('小时聚合与历史总数分离，跨整点保留峰值，跨周仍能回查', () => {
+  const { room, ctx, db } = chat()
+  const hour = 3600000
+  const now = 500 * hour
+  expect(room.statsHistory(now).hours).toEqual([])
+  room.sampleHour(now, 3, 'game')
+  room.sampleHour(now + 1234, 2, 'patch')
+  const wake = new PresenceRoom(ctx, room.env)
+  wake.sampleHour(now + 2 * hour, 1, 'patch')
+  expect(wake.statsHistory(now + 2 * hour).hours).toEqual([
+    { peak: 3, game: 1, patch: 1 }, { peak: 2, game: 0, patch: 0 }, { peak: 2, game: 0, patch: 1 },
+  ])
+  expect(wake.statsHistory(now + 168 * hour).hours).toHaveLength(168)
+  wake.sampleHour(now + 170 * hour, 0)
+  expect(db.prepare('SELECT count(*) AS n FROM stats_hours').get().n).toBe(3)
+  expect(wake.statsHistory(now + 170 * hour).since).toBe(now)
+  expect(wake.statsHistory(now + hour - 1).hours).toEqual([{ peak: 3, game: 1, patch: 1 }])
+  db.close()
+})
+
+it('机型按当前访问授权展示，撤销时不重新进场，重连不会恢复已隐藏的机型', () => {
+  vi.useFakeTimers()
+  const { room, ctx, a, b, db } = chat()
+  const profile = { country: 'JP', region: '', city: '', device: 'Android', browser: 'Chrome 145', model: 'Pixel 9' }
+  a.serializeAttachment({ stats: true, profile, ipKey: 'one' })
+  b.serializeAttachment({ stats: true, profile, ipKey: 'two' })
+  const frame = 'visit:' + crypto.randomUUID() + ':16'
+  room.webSocketMessage(a, frame)
+  vi.advanceTimersByTime(200)
+  expect(b.received.at(-1).events[0]).not.toHaveProperty('model')
+  const first = room.visitors().active[0]
+  room.webSocketMessage(a, frame + ':SM-S9280')
+  expect(room.visitors().active[0].profile.model).toBe('Samsung Galaxy S24 Ultra')
+  room.webSocketMessage(a, frame)
+  expect(room.visitors().active[0]).toEqual(first)
+  room.webSocketMessage(a, frame + ':')
+  expect(room.visitors().active[0].profile.model).toBe('Pixel 9')
+  room.webSocketClose(a)
+  ctx.getWebSockets = () => [b]
+  b.serializeAttachment({ stats: true, profile, ipKey: 'one' })
+  room.webSocketMessage(b, frame)
+  vi.advanceTimersByTime(4400)
+  expect(room.visitors().active).toEqual([first])
+  expect(b.received.flatMap(packet => packet.events ?? [])).toHaveLength(1)
   db.close()
 })

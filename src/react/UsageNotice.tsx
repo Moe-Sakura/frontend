@@ -69,6 +69,10 @@ export function UsageNotice() {
             GitHub<ArrowUpRightIcon size={15} aria-hidden="true" />
           </KumoLink>
         </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <KumoLink href={import.meta.env.SG_SOURCE_URL}>{m.source_version()} <ArrowUpRightIcon size={14} /></KumoLink>
+          <KumoLink href="/assets/licenses.txt">{m.source_license()} · AGPL-3.0-only</KumoLink>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {repositoryData.repositories.map((href) => (
             <KumoLink key={href} variant="plain" href={href} target="_blank" rel="noopener noreferrer" onClick={playTap}

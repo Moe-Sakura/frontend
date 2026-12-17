@@ -1,3 +1,5 @@
+import { clientHints, modelKey, privateKey, readFlag } from './danmakuStream'
+import type { SearchBubble } from '../../workers/presence/danmaku'
 import type { SearchMode } from './searchSession'
 
 const channelName = 'sg-presence-v2'
@@ -6,10 +8,21 @@ const endpoint = import.meta.env.MODE === 'development'
   : 'wss://online.searchgal.top/stats'
 
 export type LiveStats = { online: number; game: number | null; patch: number | null }
-type Listener = (stats: LiveStats | null) => void
+export type VisitBubble = Omit<SearchBubble, 'query'> & { event: 'join' | 'leave' }
+type Snapshot = LiveStats & { visits?: boolean; models?: boolean; events?: VisitBubble[] }
+type Listener = (stats: Snapshot | null) => void
+// 仅用于合并同一标签页的快速刷新，不使用聊天身份。
+function visitNonce() {
+  try {
+    const key = 'sg:visit'
+    const value = sessionStorage.getItem(key) ?? crypto.randomUUID()
+    sessionStorage.setItem(key, value)
+    return value
+  } catch { return crypto.randomUUID() }
+}
 type RecordSearch = (mode: SearchMode) => void
 
-function isStats(value: unknown): value is LiveStats {
+function isStats(value: unknown): value is Snapshot {
   if (!value || typeof value !== 'object') { return false }
   const { online, game, patch } = value as LiveStats
   return Number.isSafeInteger(online) && online > 0 &&
@@ -21,11 +34,49 @@ function listen(signal: AbortSignal, publish: Listener): RecordSearch {
   let retry = 1500
   let timer: number
   const pending: SearchMode[] = []
+  let supported = false
+  let visible = false
+  let modelsSupported = false
+  let shared = false
+  let revision = 0
+  let nonce: string | undefined
+  let lastMajor: number | undefined
+
+  function shareVisit() {
+    const target = socket
+    if (!supported || !target || target.readyState !== WebSocket.OPEN) { return }
+    const next = !readFlag(privateKey)
+    const share = next && modelsSupported && readFlag(modelKey)
+    if (visible === next && shared === share) { return }
+    const revoking = shared && !share
+    const current = ++revision
+    shared = share
+    visible = next
+    if (!visible) { target.send('quiet'); return }
+    const announce = ({ platformMajor, model }: Awaited<ReturnType<typeof clientHints>>) => {
+      if (socket !== target || current !== revision || target.readyState !== WebSocket.OPEN || !visible || readFlag(privateKey)) { return }
+      const suffix = shared && readFlag(modelKey) ? `:${typeof model === 'string' ? model : ''}` : ''
+      lastMajor = platformMajor
+      nonce ??= visitNonce()
+      target.send(`visit:${nonce}:${platformMajor ?? ''}${suffix}`)
+    }
+    if (revoking && nonce) { announce({ platformMajor: lastMajor }); return }
+    const hints = clientHints(share)
+    if (hints instanceof Promise) { void hints.then(announce) } else { announce(hints) }
+  }
+  window.addEventListener('sg:private', shareVisit, { signal })
+  window.addEventListener('storage', event => {
+    if (event.key === privateKey || event.key === modelKey || event.key === null) { shareVisit() }
+  }, { signal })
 
   function disconnect() {
     window.clearTimeout(timer)
     const previous = socket
     socket = undefined
+    supported = false
+    visible = false
+    shared = false
+    modelsSupported = false
     previous?.close()
   }
 
@@ -60,6 +111,11 @@ function listen(signal: AbortSignal, publish: Listener): RecordSearch {
         let stats: unknown
         try { stats = JSON.parse(data) } catch { reconnect(); return }
         if (!isStats(stats)) { reconnect(); return }
+        if (!supported && stats.visits === true) {
+          supported = true
+          modelsSupported = stats.models === true
+          shareVisit()
+        }
         publish(stats)
         retry = 1500
       }
@@ -98,7 +154,7 @@ function join(signal: AbortSignal, update: Listener): RecordSearch {
   void navigator.locks.request(channelName, { signal }, () => {
     if (signal.aborted) { return }
     leader = listen(signal, stats => {
-      current = stats
+      current = stats && { online: stats.online, game: stats.game, patch: stats.patch }
       update(stats)
       channel.postMessage(stats)
     })
@@ -113,7 +169,18 @@ function join(signal: AbortSignal, update: Listener): RecordSearch {
   }
 }
 
-export function watchPresence(update: Listener) {
+export function watchPresence(onCount: (stats: LiveStats | null) => void) {
+  function update(stats: Snapshot | null) {
+    if (Array.isArray(stats?.events)) {
+      for (const event of stats.events) {
+        if ((event?.event === 'join' || event?.event === 'leave') &&
+          [event.country, event.region, event.city, event.device, event.browser, event.model ?? ''].every(field => typeof field === 'string' && field.length <= 40)) {
+          window.dispatchEvent(new CustomEvent('sg:visit', { detail: event }))
+        }
+      }
+    }
+    onCount(stats && { online: stats.online, game: stats.game, patch: stats.patch })
+  }
   let session: AbortController | undefined
   let record: RecordSearch | undefined
   function leave() {

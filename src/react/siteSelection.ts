@@ -22,31 +22,49 @@ export async function fetchSites(mode: SearchMode, api: string, signal: AbortSig
   return data.platforms
 }
 
-// 不保存全选快照，节点新增来源后默认也会参与搜索。
 const storageKey = (mode: SearchMode) => `searchgal_search_sites:${mode}`
 
-export function readSites(mode: SearchMode): string[] | undefined {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(storageKey(mode)) ?? 'null')
-    if (isSiteList(saved)) { return saved }
-  } catch {
-    // 隐私模式或旧配置不可读时使用默认范围。
-  }
+// 仅用于迁移旧版勾选名单。固定为旧版发布时的清单，不能随新来源一起更新。
+const legacyCatalog: Record<SearchMode, string[]> = {
+  game: [
+    'ACG嘤嘤怪', 'Charlotte', '稻荷GAL', 'FuFuACG', 'GAL图书馆', 'Galgamex', '玖黎ACG', 'Koyso',
+    '鲲Galgame', '量子acg', '猫猫网盘', '喵源领域', 'Nysoure', 'SakuGAL', '绅仕天堂', '睡时游戏站',
+    '天游二次元', 'TouchGal', 'VNS', 'WVN', '未知云盘', '忧郁的loli', '月谣', '05的资源小站',
+    '真红小站', '梓澪の妙妙屋', '紫缘Gal', 'xxacg',
+  ],
+  patch: ['鲲Galgame补丁'],
 }
 
-export function saveSites(mode: SearchMode, sites: string[] | undefined) {
+export function saveExclusions(mode: SearchMode, excluded: string[]) {
   try {
-    if (sites) { localStorage.setItem(storageKey(mode), JSON.stringify(sites)) }
+    if (excluded.length) { localStorage.setItem(storageKey(mode), JSON.stringify({ excluded })) }
     else { localStorage.removeItem(storageKey(mode)) }
   } catch {
     // 存储不可用时，本页仍使用已选站点。
   }
 }
 
-export function resolveSiteFilter(saved: string[] | undefined, available: string[] | undefined) {
-  // 只有一个站点时直接搜索，保留原来的多站选择供切回时使用。
-  const selected = available?.length === 1 ? undefined : saved
+export function readExclusions(mode: SearchMode): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey(mode)) ?? 'null')
+    if (isSiteList(saved?.excluded)) { return saved.excluded }
+    if (isSiteList(saved)) {
+      const excluded = legacyCatalog[mode].filter(name => !saved.includes(name))
+      saveExclusions(mode, excluded)
+      return excluded
+    }
+  } catch {
+    // 隐私模式或旧配置不可读时使用默认范围。
+  }
+  return []
+}
+
+export function resolveSiteFilter(excluded: string[], available: string[] | undefined) {
   const showPicker = (available?.length ?? 0) > 1
-  const ready = !selected || (selected.length > 0 && !!available && selected.every(name => available.includes(name)))
-  return { selected, showPicker, ready }
+  if (!excluded.length) { return { selected: undefined, showPicker, ready: true } }
+  if (!available) { return { selected: undefined, showPicker, ready: false } }
+  const checked = available.filter(name => !excluded.includes(name))
+  // 全部被排除时必须重新选择，不能用空请求退回全站。
+  const selected = checked.length === available.length ? undefined : checked
+  return { selected, showPicker, ready: checked.length > 0 }
 }

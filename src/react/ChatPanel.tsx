@@ -291,6 +291,10 @@ export function ChatPanel({ control = false, active = true }: { control?: boolea
           </a>}
         </div>
         <p>{m.chat_notice()}</p>
+        {control && <p className="flex flex-wrap gap-3">
+          <a className="underline" href={import.meta.env.SG_SOURCE_URL} target="_blank" rel="noreferrer">{m.source_version()}</a>
+          <a className="underline" href="/assets/licenses.txt" target="_blank" rel="noreferrer">AGPL-3.0-only</a>
+        </p>}
       </div>
       {notice && <p className="chat-notice" role="status">{notice}</p>}
       {challenge && <ChatChallenge {...challenge}

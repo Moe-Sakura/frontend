@@ -1,7 +1,7 @@
 import { Button } from '@cloudflare/kumo/components/button'
 import { Dialog as KumoDialog } from '@cloudflare/kumo/components/dialog'
 import { m } from '@/paraglide/messages.js'
-import { KeyboardIcon, XIcon } from '@phosphor-icons/react'
+import { ChartBarIcon, KeyboardIcon, XIcon } from '@phosphor-icons/react'
 import { animate } from 'motion/mini'
 import { usePresence, usePresenceData } from 'motion/react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import './dialog.css'
 
 const panels = {
+  stats: { icon: ChartBarIcon, size: 'stats-dialog' },
   keyboard: { icon: KeyboardIcon, size: 'keyboard-dialog' },
   image: { icon: null, size: 'image-dialog cursor-zoom-out items-center justify-center' },
 }

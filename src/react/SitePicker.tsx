@@ -6,10 +6,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { m } from '@/paraglide/messages.js'
 import type { SearchMode } from './searchSession'
-import { fetchSites, readSites, resolveSiteFilter, saveSites } from './siteSelection'
+import { fetchSites, readExclusions, resolveSiteFilter, saveExclusions } from './siteSelection'
 
 export function useSiteFilter(mode: SearchMode, api: string) {
-  const [saved, setSaved] = useState(() => ({ game: readSites('game'), patch: readSites('patch') }))
+  const [saved, setSaved] = useState(() => ({ game: readExclusions('game'), patch: readExclusions('patch') }))
   const [openMode, setOpenMode] = useState<SearchMode | null>(null)
   const [pending, setPending] = useState<string[]>()
   const open = openMode === mode
@@ -23,24 +23,23 @@ export function useSiteFilter(mode: SearchMode, api: string) {
     setOpenMode(value ? mode : null)
   }
 
-  function apply(sites?: string[]) {
-    setSaved(previous => ({ ...previous, [mode]: sites }))
-    saveSites(mode, sites)
+  function apply(excluded: string[]) {
+    setSaved(previous => ({ ...previous, [mode]: excluded }))
+    saveExclusions(mode, excluded)
     setOpen(false)
   }
 
   // 旧节点可能忽略筛选字段，已保存的范围必须先通过当前节点的清单校验。
   const scope = resolveSiteFilter(saved[mode], catalog.data)
-  return { open, setOpen, catalog, ...scope, pending, setPending, apply }
+  return { open, setOpen, catalog, ...scope, excluded: pending ?? saved[mode], pending, setPending, apply }
 }
 
 export function SitePicker({ filter, animations }: { filter: ReturnType<typeof useSiteFilter>; animations: boolean }) {
-  const { open, setOpen, catalog, selected, ready, pending, setPending, apply } = filter
+  const { open, setOpen, catalog, selected, ready, excluded, pending, setPending, apply } = filter
   const sites = catalog.data
   // 清单不可用且存在历史筛选时，提交搜索仍可打开重试面板。
-  if (!filter.showPicker && !(open && !sites)) { return null }
-  const selection = pending ?? selected
-  const checked = sites?.filter(site => !selection || selection.includes(site)) ?? []
+  if (!filter.showPicker && !open) { return null }
+  const checked = sites?.filter(site => !excluded.includes(site)) ?? []
   const title = selected ? `${m.site_filter()} · ${selected.length}` : m.site_filter()
 
   return <Popover open={open} onOpenChange={setOpen}>
@@ -60,15 +59,15 @@ export function SitePicker({ filter, animations }: { filter: ReturnType<typeof u
       </div>
       {sites ? <>
         <div className="flex shrink-0 items-center gap-1 px-2 pt-2">
-          <Button type="button" size="sm" variant="ghost" onClick={() => setPending(sites)}>{m.site_select_all()}</Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setPending([])}>{m.clear()}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setPending([])}>{m.site_select_all()}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setPending([...new Set([...excluded, ...sites])])}>{m.clear()}</Button>
           {!checked.length && <span className="ml-auto pr-2 text-xs" role="status">{m.site_required()}</span>}
         </div>
         {!ready && !pending && <p role="status" className="px-4 pt-1 text-xs">{m.site_unavailable()}</p>}
         <div className="site-grid custom-scrollbar">
           {sites.map(site => <label key={site}>
             <input type="checkbox" checked={checked.includes(site)} onChange={event => {
-              setPending(event.currentTarget.checked ? [...checked, site] : checked.filter(name => name !== site))
+              setPending(event.currentTarget.checked ? excluded.filter(name => name !== site) : [...excluded, site])
             }} />
             <span>{site}</span>
           </label>)}
@@ -76,13 +75,13 @@ export function SitePicker({ filter, animations }: { filter: ReturnType<typeof u
         <div className="flex shrink-0 justify-end gap-2 border-t border-kumo-line p-3">
           <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>{m.cancel()}</Button>
           <Button type="button" size="sm" variant="primary" disabled={!checked.length}
-            onClick={() => apply(checked.length === sites.length ? undefined : checked)}>{m.site_apply()}</Button>
+            onClick={() => apply(excluded)}>{m.site_apply()}</Button>
         </div>
       </> : catalog.isFetching ? <p role="status" className="p-4 text-sm">{m.loading()}</p> :
         <div className="space-y-3 p-4 text-sm">
           <p role="alert">{m.site_load_failed()}</p>
           <div className="flex flex-wrap justify-end gap-2">
-            {selected && <Button type="button" size="sm" variant="ghost" onClick={() => apply()}>{m.site_reset()}</Button>}
+            {!ready && <Button type="button" size="sm" variant="ghost" onClick={() => apply([])}>{m.site_reset()}</Button>}
             <Button type="button" size="sm" variant="secondary" onClick={() => void catalog.refetch()}>{m.site_retry()}</Button>
           </div>
         </div>}

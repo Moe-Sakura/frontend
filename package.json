@@ -1,6 +1,7 @@
 {
   "name": "searchgal-frontend",
   "private": true,
+  "license": "AGPL-3.0-only",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -42,8 +43,11 @@
     "prismjs": "^1.30.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-is": "19.3.1",
     "react-router": "8.5.4",
+    "recharts": "3.11.3",
     "tailwind-merge": "^3.7.3",
+    "ua-parser-js": "2.0.11",
     "zustand": "5.1.0"
   },
   "packageManager": "bun@1.4.5",

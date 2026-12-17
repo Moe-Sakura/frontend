@@ -1,0 +1,18 @@
+SearchGal 前端与实时服务
+Copyright (c) 2025-2026 Moe-Sakura and contributors
+SPDX-License-Identifier: AGPL-3.0-only
+
+2026-12-18 更新。自此版本起，前端及实时服务整体采用 GNU Affero
+General Public License 第 3 版（仅第 3 版）。本次变更包括接入
+UAParser.js 和可选的设备型号展示。分发时不提供担保，详见 LICENSE。
+
+原 MIT 版本的版权及许可声明保留在 LICENSE-MIT。已有授权继续有效。
+第三方软件及资源遵循各自的许可证。
+
+UAParser.js v2.0.11
+Copyright © 2012-2026 Faisal Salman <f@faisalman.com>
+AGPL-3.0-or-later (used under version 3)
+https://github.com/faisalman/ua-parser-js/tree/2.0.11
+https://registry.npmjs.org/ua-parser-js/-/ua-parser-js-2.0.11.tgz
+
+源码入口位于关于页。安装和构建步骤见 README.md，具体依赖版本见 bun.lock。

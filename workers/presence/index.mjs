@@ -1,8 +1,13 @@
-import { bubbleProfile, publicQuery } from './danmaku.ts'
+import { publicQuery } from './danmaku.ts'
+import { bubbleProfile, publicProfile } from './profile.ts'
 import { adminPage, Budgets, verifyChallenge, widgetKey } from './guard.mjs'
 
 // 在线人数保持按站点隔离，聊天是不同的对象，旧版 /ws 始终只接收人数。
 const pageSize = 30
+const hourMs = 3600000
+const historyHours = 7 * 24
+const recordPageSize = 50
+const historyPaths = new Set(['/stats/history', '/stats/visitors', '/stats/queries/game', '/stats/queries/patch'])
 const sites = new Map([
   ['https://www.searchgal.top', 'www'],
   ['https://searchgal.top', 'www'],
@@ -14,23 +19,29 @@ export default {
   fetch(request, env) {
     const url = new URL(request.url)
     const control = url.pathname === '/control' || url.pathname === '/control-dev'
-    if (!control && !['/ws', '/stats', '/chat', '/danmaku'].includes(url.pathname)) { return adminPage(request, env) }
-    if (url.search) { return new Response(null, { status: 404 }) }
+    if (!control && !historyPaths.has(url.pathname) && !['/ws', '/stats', '/chat', '/danmaku'].includes(url.pathname)) { return adminPage(request, env) }
+    if (url.search && (!historyPaths.has(url.pathname) || !/^\?before=[1-9]\d{0,15}$/.test(url.search) ||
+      !Number.isSafeInteger(Number(url.searchParams.get('before'))))) { return new Response(null, { status: 404 }) }
     if (control) {
       if (request.headers.get('Origin') !== url.origin) { return new Response(null, { status: 403 }) }
       if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
         return new Response(null, { status: 426 })
       }
-      return openChat(request, env, url.pathname === '/control-dev' ? 'chat:dev' : 'chat:public')
+      return openRoom(request, env, url.pathname === '/control-dev' ? 'chat:dev' : 'chat:public')
     }
     const site = sites.get(request.headers.get('Origin'))
     if (!site) { return new Response(null, { status: 403 }) }
+    if (historyPaths.has(url.pathname)) {
+      if (request.method !== 'GET' || request.headers.has('Upgrade')) { return new Response(null, { status: 405 }) }
+      const room = url.pathname.startsWith('/stats/queries/') ? (site === 'dev' ? 'chat:dev' : 'chat:public') : site
+      return openRoom(request, env, room)
+    }
     if (request.method !== 'GET' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response(null, { status: 426 })
     }
-    if (url.pathname === '/chat' || url.pathname === '/danmaku') { return openChat(request, env, site === 'dev' ? 'chat:dev' : 'chat:public') }
+    if (url.pathname === '/chat' || url.pathname === '/danmaku') { return openRoom(request, env, site === 'dev' ? 'chat:dev' : 'chat:public') }
     if (url.pathname === '/stats' || (env.CHAT_IP_KEY?.length >= 32 && clientAddress(request.headers))) {
-      return openChat(request, env, site)
+      return openRoom(request, env, site)
     }
     return env.ROOMS.get(env.ROOMS.idFromName(site)).fetch(new Request(request.url, { headers: { Upgrade: 'websocket' } }))
   },
@@ -56,7 +67,7 @@ function clientAddress(headers) {
   return [hi >>> 8, hi & 255, lo >>> 8, lo & 255].join('.')
 }
 
-async function openChat(request, env, room) {
+async function openRoom(request, env, room) {
   const address = clientAddress(request.headers)
   if (!address) { return new Response(null, { status: 403 }) }
   const secret = env.CHAT_IP_KEY
@@ -67,10 +78,12 @@ async function openChat(request, env, room) {
   const ipKey = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, '0')).join('')
   // 重新构造内部握手，防止访客指定其他人的标识。原始地址不写入连接附件或数据库。
   const origin = request.headers.get('Origin')
-  const headers = { Upgrade: 'websocket', Origin: origin, 'X-Chat-IP-Key': ipKey }
-  if (new URL(request.url).pathname === '/danmaku') {
-    const city = origin.startsWith('https:') ? request.cf?.city : ''
-    const profile = bubbleProfile(city, request.headers.get('User-Agent') || '')
+  const path = new URL(request.url).pathname
+  const headers = { Origin: origin, 'X-Chat-IP-Key': ipKey }
+  if (!historyPaths.has(path)) { headers.Upgrade = 'websocket' }
+  if (path === '/danmaku' || path === '/stats') {
+    const location = origin.startsWith('https:') ? request.cf : undefined
+    const profile = bubbleProfile(location, request.headers.get('User-Agent') || '')
     headers['X-Bubble-Profile'] = encodeURIComponent(JSON.stringify(profile))
   }
   return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(new Request(request.url, { headers }))
@@ -116,6 +129,24 @@ export class PresenceRoom {
     const ipKey = request.headers.get('X-Chat-IP-Key')
     const now = Date.now()
     const limited = () => new Response(null, { status: 429, headers: { 'Retry-After': '30' } })
+    if (historyPaths.has(path)) {
+      const origin = request.headers.get('Origin')
+      if (!sites.has(origin) || !ipKey) { return new Response(null, { status: 403 }) }
+      const headers = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Cache-Control': 'no-store' }
+      if (!this.takePresence('history:' + ipKey, 15, now) || !this.takePresence('history:room', 150, now)) {
+        return new Response(null, { status: 429, headers })
+      }
+      try {
+        const before = Number(new URL(request.url).searchParams.get('before')) || undefined
+        if (path.startsWith('/stats/queries/')) {
+          const mode = path === '/stats/queries/game' ? 'game' : 'patch'
+          return Response.json(this.queries(sites.get(origin), mode, before), { headers })
+        }
+        if (path === '/stats/visitors') { return Response.json(this.visitors(before), { headers }) }
+        return Response.json(this.statsHistory(before ? Math.min(now, before - 1) : now), { headers })
+      }
+      catch { return new Response(null, { status: 503, headers }) }
+    }
     // 弹幕和聊天共用禁言表，但分开限制连接数，不向弹幕订阅者推送任何聊天内容。
     const feed = path === '/danmaku'
     const feeds = feed || chat ? this.ctx.getWebSockets('danmaku').length : 0
@@ -128,7 +159,7 @@ export class PresenceRoom {
       const profile = JSON.parse(decodeURIComponent(request.headers.get('X-Bubble-Profile')))
       const [client, server] = Object.values(new WebSocketPair())
       this.ctx.acceptWebSocket(server, ['danmaku', tag + ipKey])
-      server.serializeAttachment({ feed: true, profile, ipKey, next: 0 })
+      server.serializeAttachment({ feed: true, profile, ipKey, site: sites.get(request.headers.get('Origin')) })
       server.send('ready')
       return new Response(null, { status: 101, webSocket: client })
     }
@@ -148,7 +179,10 @@ export class PresenceRoom {
     }
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server, ipKey ? [tag + ipKey] : [])
-    if (path === '/stats') { server.serializeAttachment({ stats: true, ipKey }) }
+    if (path === '/stats') {
+      const profile = JSON.parse(decodeURIComponent(request.headers.get('X-Bubble-Profile')))
+      server.serializeAttachment({ stats: true, ipKey, profile })
+    }
     if (chat) {
       const sender = crypto.randomUUID()
       const origin = request.headers.get('Origin')
@@ -190,6 +224,11 @@ export class PresenceRoom {
       }
       for (const table of ['mutes', 'ip_mutes']) { sql.exec('CREATE INDEX IF NOT EXISTS ' + table + '_expiry ON ' + table + '(until)') }
       sql.exec('CREATE INDEX IF NOT EXISTS report_closed ON reports(closed)')
+      sql.exec('CREATE TABLE IF NOT EXISTS public_queries (id INTEGER PRIMARY KEY, site TEXT NOT NULL, mode TEXT NOT NULL, query TEXT NOT NULL, at INTEGER NOT NULL, profile TEXT)')
+      if (!sql.exec('PRAGMA table_info(public_queries)').toArray().some(column => column.name === 'profile')) {
+        sql.exec('ALTER TABLE public_queries ADD COLUMN profile TEXT')
+      }
+      sql.exec('CREATE INDEX IF NOT EXISTS public_queries_by_site ON public_queries(site,mode,id)')
       this.budgets.init()
       this.initialized = true
       if (this.ctx.storage.getAlarm) {
@@ -254,7 +293,148 @@ export class PresenceRoom {
     return true
   }
 
-  // 每站只保存一行累计值，不存搜索词。休眠后从 SQLite 恢复。
+  // 每站按整点聚合。不为无人访问的小时启动定时器，读取时按最后一次人数补齐。
+  historyStore() {
+    const sql = this.ctx.storage.sql
+    if (!this.historyReady) {
+      sql.exec('CREATE TABLE IF NOT EXISTS stats_hours (hour INTEGER PRIMARY KEY, peak INTEGER NOT NULL, last_online INTEGER NOT NULL, game INTEGER NOT NULL, patch INTEGER NOT NULL)')
+      sql.exec('CREATE TABLE IF NOT EXISTS visitor_history (id INTEGER PRIMARY KEY, visitor TEXT NOT NULL, departed INTEGER NOT NULL)')
+      this.historyReady = true
+    }
+    return sql
+  }
+
+  sampleHour(now, online, mode) {
+    const hour = Math.floor(now / hourMs)
+    if (!mode && hour === this.sample?.hour && online === this.sample.online) { return }
+    const sql = this.historyStore()
+    let peak = online
+    if (hour !== this.sample?.hour) {
+      const previous = sql.exec('SELECT last_online FROM stats_hours ORDER BY hour DESC LIMIT 1').toArray()[0]
+      peak = Math.max(online, previous?.last_online ?? 0)
+    }
+    sql.exec(
+      'INSERT INTO stats_hours(hour,peak,last_online,game,patch) VALUES(?,?,?,?,?) ON CONFLICT(hour) DO UPDATE SET peak=max(peak,excluded.peak),last_online=excluded.last_online,game=game+excluded.game,patch=patch+excluded.patch',
+      hour, peak, online, mode === 'game' ? 1 : 0, mode === 'patch' ? 1 : 0,
+    )
+    this.sample = { hour, online }
+  }
+
+  statsHistory(now) {
+    const hour = Math.floor(now / hourMs)
+    const sql = this.historyStore()
+    const first = sql.exec('SELECT hour FROM stats_hours ORDER BY hour LIMIT 1').toArray()[0]
+    const earlier = sql.exec('SELECT last_online FROM stats_hours WHERE hour <= ? ORDER BY hour DESC LIMIT 1', hour - historyHours).toArray()[0]
+    const rows = sql.exec(
+      'SELECT hour,peak,last_online,game,patch FROM stats_hours WHERE hour > ? AND hour <= ? ORDER BY hour',
+      hour - historyHours, hour,
+    ).toArray()
+    const hours = []
+    let index = 0
+    let online = earlier?.last_online ?? 0
+    const start = earlier ? hour - historyHours + 1 : rows[0]?.hour ?? hour + 1
+    // 只从首次实际采样开始，不把旧版的累计值算作第一个小时的搜索。
+    for (let h = start; h <= hour; h++) {
+      const row = rows[index]
+      if (row?.hour === h) {
+        online = row.last_online
+        hours.push({ peak: row.peak, game: row.game, patch: row.patch })
+        index++
+      } else {
+        hours.push({ peak: online, game: 0, patch: 0 })
+      }
+    }
+    return { now, since: first ? first.hour * hourMs : null, hours }
+  }
+
+  queries(site, mode, before = Number.MAX_SAFE_INTEGER) {
+    this.init()
+    const rows = this.ctx.storage.sql.exec(
+      'SELECT id,query,at,profile FROM public_queries WHERE site=? AND mode=? AND id<? ORDER BY id DESC LIMIT ?',
+      site, mode, before, recordPageSize + 1,
+    ).toArray()
+    const next = rows.length > recordPageSize ? rows[recordPageSize - 1].id : null
+    const entries = rows.slice(0, recordPageSize).map(({ query, at, profile }) =>
+      profile ? { query, at, profile: JSON.parse(profile) } : { query, at })
+    return { entries, next }
+  }
+
+  saveQuery(site, mode, query, now, profile) {
+    if (!site || (mode !== 'game' && mode !== 'patch')) { return }
+    const sql = this.ctx.storage.sql
+    sql.exec('INSERT INTO public_queries(site,mode,query,at,profile) VALUES(?,?,?,?,?)',
+      site, mode, query, now, profile ? JSON.stringify(profile) : null)
+  }
+
+  visitors(before = Number.MAX_SAFE_INTEGER) {
+    // 在线名单由活动连接恢复，仅在离开后保存临时编号、公开资料和进出时间。
+    const active = before !== Number.MAX_SAFE_INTEGER ? [] : this.sockets().flatMap(ws => ws.deserializeAttachment?.()?.visitor ?? [])
+    active.sort((a, b) => b.joined - a.joined)
+    const rows = this.historyStore().exec(
+      'SELECT id,visitor,departed FROM visitor_history WHERE id<? ORDER BY id DESC LIMIT ?', before, recordPageSize + 1,
+    ).toArray()
+    const next = rows.length > recordPageSize ? rows[recordPageSize - 1].id : null
+    const recent = rows.slice(0, recordPageSize).map(row => ({ ...JSON.parse(row.visitor), departed: row.departed }))
+    return { active, recent, next }
+  }
+
+  visitEvent(visitor, event) {
+    this.events ??= []
+    // 同一批进出场随计数合并广播，不截断先到的弹幕。
+    this.events.push({ ...visitor.profile, event })
+    this.queueCount(false)
+  }
+
+  visit(ws, session, data) {
+    if (!session.profile || !session.ipKey) { return }
+    if (data === 'quiet') {
+      ws.serializeAttachment({ ...session, visitor: undefined, resume: undefined })
+      return
+    }
+    const match = /^visit:([a-f0-9-]{36}):(\d{0,2})(?::([A-Za-z0-9 +_-]{0,36}))?$/.exec(data)
+    if (!match) { return }
+    const now = Date.now()
+    const resume = session.ipKey + ':' + match[1]
+    const profile = publicProfile(session.profile, Number(match[2]), match[3] === '' ? true : match[3])
+    if (session.visitor) {
+      if (resume !== session.resume) { return }
+      // 关闭公开立即生效。原链接仅更新资料，不再发送一次进场通知。
+      if (profile.model && !this.takePresence('model:' + session.ipKey, 12, now)) { return }
+      ws.serializeAttachment({ ...session, visitor: { ...session.visitor, profile } })
+      return
+    }
+    if (!this.takePresence('visit:' + session.ipKey, 12, now)) { return }
+    // 短暂重连复用本次访问。恢复凭据只存在于连接和这几秒的内存中。
+    const previous = this.departures?.get(resume)
+    if (previous) {
+      clearTimeout(previous.timer)
+      this.departures.delete(resume)
+    }
+    const visitor = previous ? { ...previous.visitor, profile } : {
+      id: crypto.randomUUID().slice(0, 8), joined: now, profile,
+    }
+    ws.serializeAttachment({ ...session, visitor, resume })
+    if (!previous) { this.visitEvent(visitor, 'join') }
+  }
+
+  depart(session) {
+    const { visitor, resume } = session
+    if (!visitor || !resume) { return }
+    this.departures ??= new Map()
+    if (this.departures.has(resume)) { return }
+    const departed = Date.now()
+    const timer = setTimeout(() => {
+      this.departures.delete(resume)
+      this.visitEvent(visitor, 'leave')
+      try {
+        const sql = this.historyStore()
+        sql.exec('INSERT INTO visitor_history(visitor,departed) VALUES(?,?)', JSON.stringify(visitor), departed)
+      } catch { /* 记录失败不阻塞实时人数。 */ }
+    }, 4000)
+    this.departures.set(resume, { visitor, timer })
+  }
+
+  // 每站独立保存累计值和小时记录，分页只限制单次读取量。
   searchTotals() {
     if (!this.totals) {
       const sql = this.ctx.storage.sql
@@ -274,37 +454,51 @@ export class PresenceRoom {
     if (!this.takePresence('search:' + session.ipKey, 20, now) || !this.takePresence('search:room', 250, now)) { return }
     try {
       this.searchTotals()
-      this.totals = this.ctx.storage.sql.exec(
-        'INSERT INTO search_totals(id,game,patch) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET game=game+excluded.game,patch=patch+excluded.patch RETURNING game,patch',
-        mode === 'game' ? 1 : 0, mode === 'patch' ? 1 : 0,
-      ).one()
-    } catch { this.totals = undefined }
+      this.historyStore()
+      this.totals = this.ctx.storage.transactionSync(() => {
+        const totals = this.ctx.storage.sql.exec(
+          'INSERT INTO search_totals(id,game,patch) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET game=game+excluded.game,patch=patch+excluded.patch RETURNING game,patch',
+          mode === 'game' ? 1 : 0, mode === 'patch' ? 1 : 0,
+        ).one()
+        this.sampleHour(now, this.sample?.online ?? this.sockets().length, mode)
+        return totals
+      })
+    } catch { this.totals = undefined; this.sample = undefined }
     this.queueCount(false)
   }
 
   broadcastCount(chat, leaving) {
     const sockets = this.sockets(leaving)
+    if (!chat) {
+      try { this.sampleHour(Date.now(), sockets.length) } catch { /* 存储异常不阻断在线人数广播。 */ }
+    }
     const count = chat ? JSON.stringify({ type: 'count', count: sockets.length }) : String(sockets.length)
-    let snapshot
+    const events = this.events?.splice(0)
+    let snapshot, extended
     for (const socket of sockets) {
-      if (chat || !socket.deserializeAttachment?.()?.stats) { send(socket, count); continue }
+      const session = socket.deserializeAttachment?.()
+      if (chat || !session?.stats) { send(socket, count); continue }
       if (!snapshot) {
         let totals
         try { totals = this.searchTotals() } catch { totals = { game: null, patch: null } }
-        snapshot = JSON.stringify({ online: sockets.length, ...totals })
+        const stats = { online: sockets.length, ...totals }
+        snapshot = JSON.stringify(stats)
+        extended = JSON.stringify({ ...stats, visits: true, models: true, events: events?.length ? events : undefined })
       }
-      send(socket, snapshot)
+      send(socket, session.profile ? extended : snapshot)
     }
   }
 
   webSocketClose(ws) {
     const session = ws.deserializeAttachment()
     ws.close()
+    if (session?.stats) { this.depart(session) }
     if (!session?.feed) { this.queueCount(Boolean(session && !session.stats)) }
   }
 
   webSocketError(ws) {
     const session = ws.deserializeAttachment()
+    if (session?.stats) { this.depart(session) }
     if (!session?.feed) { this.queueCount(Boolean(session && !session.stats)) }
   }
 
@@ -550,7 +744,8 @@ export class PresenceRoom {
   // 单向即时广播。只给已有订阅者发送，限流表仅保存计数和摘要。
   async publishBubble(ws, session, data) {
     const now = Date.now()
-    if (session.next > now) { return send(ws, 'limited') }
+    // 每条连接独立冷却。异步计算访客摘要前先记录时间，避免连续请求同时通过。
+    if (session.lastSent > now - 4000) { return send(ws, 'limited') }
     if (typeof data !== 'string' || data.length > 512) { return ws.close(1009, 'Invalid frame') }
     let input
     try { input = JSON.parse(data) } catch { return ws.close(1008, 'Invalid frame') }
@@ -558,12 +753,15 @@ export class PresenceRoom {
     if (!query || typeof input.key !== 'string' || !/^[0-9a-f-]{36}$/.test(input.key)) {
       return send(ws, 'skipped')
     }
-    ws.serializeAttachment({ ...session, next: now + 4000 })
+    ws.serializeAttachment({ ...session, lastSent: now })
     const actor = await actorDigest(input.key)
     this.init()
     if (!this.budgets.take('danmaku', { actor, ipKey: session.ipKey }, now) ||
         this.restriction(actor, session.ipKey).until) { return send(ws, 'limited') }
-    const payload = JSON.stringify({ ...session.profile, query })
+    // 仅保存本次通过审核的弹幕公开资料，不关联访客或记录未公开的型号。
+    const profile = publicProfile(session.profile, input.platformMajor, input.model)
+    try { this.saveQuery(session.site, input.mode, query, now, profile) } catch { /* 历史故障不影响直播。 */ }
+    const payload = JSON.stringify({ ...profile, query })
     for (const socket of this.ctx.getWebSockets('danmaku')) {
       if (socket.readyState === WebSocket.OPEN) { send(socket, payload) }
     }
@@ -571,7 +769,12 @@ export class PresenceRoom {
 
   webSocketMessage(ws, data) {
     const session = ws.deserializeAttachment()
-    if (session?.stats) { return this.recordSearch(ws, session, data) }
+    if (session?.stats) {
+      if (data === 'quiet' || (typeof data === 'string' && data.length <= 82 && data.startsWith('visit:'))) {
+        return this.visit(ws, session, data)
+      }
+      return this.recordSearch(ws, session, data)
+    }
     if (session?.feed) {
       return this.publishBubble(ws, session, data).catch(() => send(ws, 'skipped'))
     }

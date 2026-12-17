@@ -7,17 +7,12 @@ export function publicQuery(value: unknown) {
   return query
 }
 
-export type SearchBubble = { city: string; device: string; browser: string; query: string }
-
-// 仅发送类别，不包含机型、版本或原始 User-Agent。城市来自边缘请求元数据。
-export function bubbleProfile(city: unknown, agent: string) {
-  const ua = agent.slice(0, 512)
-  const device = /iPhone|iPod/i.test(ua) ? 'iPhone' : /iPad|Macintosh.*Mobile/i.test(ua) ? 'iPad'
-    : /Android/i.test(ua) ? 'Android' : /Windows/i.test(ua) ? 'Windows' : /Macintosh/i.test(ua) ? 'Mac'
-      : /CrOS/i.test(ua) ? 'ChromeOS' : /Linux/i.test(ua) ? 'Linux' : ''
-  const browser = /MicroMessenger/i.test(ua) ? 'WeChat' : /Edg(?:e|A|iOS)?\//i.test(ua) ? 'Edge'
-    : /Firefox|FxiOS/i.test(ua) ? 'Firefox' : /SamsungBrowser/i.test(ua) ? 'Samsung Internet'
-      : /OPR\//i.test(ua) ? 'Opera' : /UCBrowser/i.test(ua) ? 'UC' : /QQBrowser/i.test(ua) ? 'QQ'
-        : /Chrome|CriOS/i.test(ua) ? 'Chrome' : /Safari/i.test(ua) ? 'Safari' : ''
-  return { city: typeof city === 'string' && /^[\p{L}\p{M} .’'-]{1,40}$/u.test(city) ? city.trim() : '', device, browser }
+export type SearchBubble = {
+  country?: string
+  region?: string
+  city: string
+  device: string
+  browser: string
+  model?: string
+  query: string
 }

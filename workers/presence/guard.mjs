@@ -1,10 +1,10 @@
 // 计数以房间为边界。短窗口内的拒绝不再写库，休眠后从 SQLite 恢复。
 const limits = {
-  // 秒、房间总量、同一地址、同一浏览器
+  // 秒、房间总量、同一地址、同一浏览器。null 表示跳过该项，不读写计数。
   open: [60, 300, 24],
   history: [60, 480, 90, 60],
   say: [30, 100, 24, 10],
-  danmaku: [30, 45, 12, 5],
+  danmaku: [30, null, 12, 5],
   report: [60, 60, 12, 6],
   login: [300, 60, 8],
   verify: [60, 60, 8, 4],
@@ -27,13 +27,16 @@ export class Budgets {
     const keys = ['room', 'net/' + session.ipKey, 'visitor/' + session.actor]
     const sql = this.storage.sql
     const rows = []
+    const counts = []
     for (const [index, limit] of caps.entries()) {
+      if (limit === null) { continue }
       const key = action + '/' + keys[index]
       let row = this.cache.get(key)
       if (!row) { row = sql.exec('SELECT n,expires FROM budgets WHERE k=?', key).toArray()[0] }
       if (!row || row.expires <= now) { row = { n: 0, expires: now + seconds * 1000 } }
       if (row.n >= limit) { return null }
-      rows.push({ key, n: row.n + 1, expires: row.expires })
+      counts[index] = row.n + 1
+      rows.push({ key, n: counts[index], expires: row.expires })
     }
     this.storage.transactionSync(() => {
       for (const row of rows) {
@@ -42,7 +45,7 @@ export class Budgets {
     })
     if (this.cache.size > 4096) { this.cache.clear() }
     for (const row of rows) { this.cache.set(row.key, row) }
-    return { network: rows[1].n, visitor: rows[2]?.n }
+    return { network: counts[1], visitor: counts[2] }
   }
 }
 

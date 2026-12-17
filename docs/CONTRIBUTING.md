@@ -244,9 +244,8 @@ async function searchGame(query: string, mode: 'game' | 'patch'): Promise<Search
 
 ## 📄 许可证
 
-通过贡献代码，你同意你的贡献将在 [MIT License](LICENSE) 下发布。
+通过贡献代码，你同意你的贡献将在 [GNU AGPL 第 3 版（仅第 3 版）](../LICENSE) 下发布。
 
 ---
 
 再次感谢你的贡献！🎉
-

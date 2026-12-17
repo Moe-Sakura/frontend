@@ -1,0 +1,45 @@
+.sg-dialog.stats-dialog { width: min(540px, 100% - 24px); }
+.stats-history {
+  --plot-color: var(--sg-accent);
+  padding: 18px 22px 20px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.stats-history[data-metric="online"] { --plot-color: #047857; }
+:root[data-mode="dark"] .stats-history[data-metric="online"] { --plot-color: #34d399; }
+.stats-history p, .stats-history time { color: var(--sg-subtle); }
+.stats-summary, .stats-period, .stats-records li { display: flex; align-items: center; }
+.stats-summary { flex-wrap: wrap; gap: 10px 24px; font-size: 12px; }
+.stats-summary strong { display: block; font-size: 22px; line-height: 1.35; }
+.stats-summary > div:nth-child(2) strong { color: var(--plot-color); }
+.stats-period { margin-inline-start: auto; padding: 3px; background: var(--sg-line); border-radius: 10px; }
+.stats-period button { border-radius: 8px; padding: 5px 10px; cursor: pointer; font-weight: 550; }
+.stats-period button[aria-pressed="true"] { background: var(--sg-button-bg); box-shadow: var(--sg-shadow); }
+.stats-period button:focus-visible { outline: 2px solid var(--sg-accent); }
+.stats-plot { display: flex; align-items: center; justify-content: center; height: 144px; margin: 8px 0; font-size: 12px; }
+.stats-records { border-top: 1px solid var(--sg-line); padding-top: 12px; }
+.stats-records h3 { font-size: 14px; font-weight: 650; }
+.stats-records li { gap: 10px; padding-block: 10px; font-size: 13px; border-bottom: 1px solid var(--sg-line); }
+.stats-records li:last-child { border-bottom: none; }
+.stats-records time { font-size: 11px; }
+.stats-records li > svg { color: var(--sg-accent); }
+.visit-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--sg-line); }
+.visit-avatar[data-online="true"] { color: var(--plot-color); background: #10b98121; }
+@media (max-width: 479px) {
+  .stats-history { padding: 14px; }
+  .stats-summary { gap: 8px 14px; }
+  .stats-period button { padding-inline: 7px; }
+  .stats-plot { height: 120px; }
+}
+
+.stats-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 8px;
+  text-align: center;
+  color: var(--sg-subtle);
+  font-size: 11px;
+}
+.stats-range svg { width: 14px; height: 14px; }

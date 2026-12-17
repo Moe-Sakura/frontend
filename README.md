@@ -2,7 +2,7 @@
 
 > Galgame 聚合搜索前端 - 基于 React 19 + TypeScript + Cloudflare Kumo
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](./LICENSE)
 [![React 19](https://img.shields.io/badge/React-19-149eca.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue.svg)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.3-38bdf8.svg)](https://tailwindcss.com/)
@@ -270,7 +270,9 @@ vim .env
 
 ## 📄 许可证
 
-本项目采用 [MIT](LICENSE) 许可证。
+本项目的前端和实时服务采用 [GNU AGPL 第 3 版](LICENSE)（`AGPL-3.0-only`）。2026-12-18 起的授权变更见 [NOTICE](NOTICE)。此前 MIT 代码的[原始授权与版权声明](LICENSE-MIT)继续保留。第三方软件和资源按各自的许可证授权。
+
+发布修改版时，请向用户提供与运行版本一致的完整对应源码，包含修改、构建脚本、依赖清单和锁文件。关于页和管理页均提供源码与许可证入口。构建时可用 `SG_SOURCE_ARCHIVE` 指定已经审核的源码压缩包（tar.gz），或用 `SG_SOURCE_REPOSITORY` 指定公开仓库地址并提供对应提交号（`CF_PAGES_COMMIT_SHA` 或 `GITHUB_SHA`）。不要把密钥、实际数据库、访问日志或本地配置打进源码包。
 
 ## 🙏 致谢
 
