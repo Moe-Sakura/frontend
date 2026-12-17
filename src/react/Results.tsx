@@ -1,13 +1,14 @@
 import { Badge } from '@cloudflare/kumo/components/badge'
 import { Banner } from '@cloudflare/kumo/components/banner'
-import { Button } from '@cloudflare/kumo/components/button'
+import { Button, LinkButton } from '@cloudflare/kumo/components/button'
 import { LayerCard } from '@cloudflare/kumo/components/layer-card'
 import { Link as KumoLink } from '@cloudflare/kumo/components/link'
 import { japaneseTextLang } from '@/utils/textLang'
 import { m } from '@/paraglide/messages.js'
 import * as motion from 'motion/react-m'
 import { enter } from './pageMotion'
-import { AlertTriangle, ArrowDown, Check, Circle, Copy, Crown, DollarSign, ExternalLink, FileText, Link, List, Star, XCircle } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUpRight, Check, Circle, ClipboardPenLine, Copy, Crown, DollarSign, ExternalLink, FileText, Link, List, Star, X, XCircle } from 'lucide-react'
+import { surveyUrl } from './survey'
 import { useEffect, useState } from 'react'
 import { playTap, playNotification, playSelect, playCaution } from '@/composables/useSound'
 import { copyText } from './clipboard'
@@ -82,7 +83,8 @@ function Filter({ label, value, options, onChange }: {
   )
 }
 
-export function Results({ platforms, complete, resultsPerPage, autoLoadMore, showPlatformIcons, compactMode, animations }: {
+export function Results({ platforms, complete, resultsPerPage, autoLoadMore, showPlatformIcons, compactMode, animations, dismissSurvey }: {
+  dismissSurvey?: () => void
   platforms: ReadonlyMap<string, PlatformResult>
   complete: boolean
   resultsPerPage: number
@@ -107,6 +109,21 @@ export function Results({ platforms, complete, resultsPerPage, autoLoadMore, sho
 
   return (
     <section id="results" className="results-region space-y-4" aria-label={m.search_results()}>
+      {complete && dismissSurvey && <motion.aside aria-labelledby="survey-title" {...enter(animations, 6, 0, .22)}>
+        <LayerCard className="survey-invite">
+          <span className="survey-icon" aria-hidden="true"><ClipboardPenLine size={21} /></span>
+          <div>
+            <h2 id="survey-title" className="text-base font-semibold">{m.survey_title()}</h2>
+            <p>{m.survey_description()}</p>
+          </div>
+          <LinkButton variant="primary" className="survey-action" href={surveyUrl} target="_blank" rel="noopener noreferrer" onClick={dismissSurvey}>
+            {m.survey_action()} <ArrowUpRight size={16} aria-hidden="true" />
+          </LinkButton>
+          <Button type="button" className="survey-dismiss" variant="ghost" shape="square" aria-label={m.survey_dismiss()} onClick={dismissSurvey}>
+            <X size={18} />
+          </Button>
+        </LayerCard>
+      </motion.aside>}
       {(channels.length > 1 || methods.length > 1 || channel || method) && <LayerCard className="result-filter-panel space-y-2.5 px-3 py-3 sm:rounded-xl sm:px-4">
         <Filter label={m.all_channels()} value={channel} options={channels} onChange={setChannel} />
         <Filter label={m.all_methods()} value={method} options={methods} onChange={setMethod} />

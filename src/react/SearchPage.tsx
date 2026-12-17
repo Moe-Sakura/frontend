@@ -41,6 +41,7 @@ import { clearSearchLocation, hasSearchLocation, readSearchLocation, readSitePan
 import { readSearchDraft, saveSearchDraft } from './searchDraft'
 import type { SitePanel } from './searchLocation'
 import { createSearchSession } from './searchSession'
+import { recordSurveySearch } from './survey'
 import type { SearchRequest } from './searchSession'
 import { playSwipe, playSelect, playType, playTap, playTransitionUp, playTransitionDown, playNotification, playCelebration, playCaution, syncSoundWithSettings } from '@/composables/useSound'
 import './shell.css'
@@ -115,6 +116,7 @@ export function SearchPage() {
   const panel = sitePanel ?? workPanel
   const animations = settings.enableAnimations && !reducedMotion
   const [announcement, setAnnouncement] = useState('')
+  const [surveyOpen, setSurveyOpen] = useState(false)
   const [manualShare, setManualShare] = useState('')
   const [manualImage, setManualImage] = useState('')
   const previousPanel = useRef(panel)
@@ -273,11 +275,17 @@ export function SearchPage() {
 
   // 和线上保持一致，三个站点返回或搜索结束后滚到结果。恢复页面时不抢滚动位置。
   useEffect(() => {
-    if (!state.request || scrollTarget.current !== state.request || !state.platforms.size) { return }
+    if (!state.request || scrollTarget.current !== state.request || (!state.platforms.size && !surveyOpen)) { return }
     if (state.status !== 'complete' && state.platforms.size < 3) { return }
-    scrollTarget.current = null
-    if (!panel) { document.getElementById('results')?.scrollIntoView({ behavior: animations ? 'smooth' : 'instant' }) }
-  }, [animations, panel, state.request, state.status, state.platforms.size])
+    if (panel) { scrollTarget.current = null; return }
+    // 等搜索框的焦点滚动和邀请卡布局完成，避免 Firefox 把视口拉回输入框。
+    const frame = window.requestAnimationFrame(() => {
+      if (scrollTarget.current !== state.request) { return }
+      scrollTarget.current = null
+      document.getElementById('results')?.scrollIntoView({ behavior: animations ? 'smooth' : 'instant' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [animations, panel, state.request, state.status, state.platforms.size, surveyOpen])
 
   useEffect(() => {
     const request = state.request
@@ -286,10 +294,11 @@ export function SearchPage() {
     playCelebration()
     const resultCount = Array.from(state.platforms.values()).reduce((sum, platform) => sum + platform.items.length, 0)
     setAnnouncement(m.search_finished({ count: resultCount }))
+    setSurveyOpen(recordSurveySearch(settings.enableNotifications))
     saveSearchHistory({ query: request.query, mode: request.mode, resultCount, timestamp: Date.now() })
     const history = loadSearchHistory()
     if (history.length > 50) { saveAllSearchHistory(history.slice(0, 50)) }
-  }, [state.request, state.status, state.platforms])
+  }, [state.request, state.status, state.platforms, settings.enableNotifications])
 
   useEffect(() => {
     const request = state.request
@@ -334,6 +343,7 @@ export function SearchPage() {
     const started = session.getSnapshot()
     if (previous === started) { return }
     searchRequest.current = request
+    setSurveyOpen(false)
     playSwipe()
     setWorkPanel(null)
     setWork(null)
@@ -489,7 +499,8 @@ export function SearchPage() {
           </section> : searchFailure}
         </div>
         <UsageNotice animations={animations} />
-        <Results key={state.generation} platforms={state.platforms} complete={state.status === 'complete'} animations={animations} {...settings} />
+        <Results key={state.generation} platforms={state.platforms} complete={state.status === 'complete'} animations={animations} {...settings}
+          dismissSurvey={surveyOpen && settings.enableNotifications ? () => setSurveyOpen(false) : undefined} />
         <Toolbar orientation={horizontalTools ? 'horizontal' : 'vertical'} className="search-command-bar z-floating" aria-label={m.source_navigation()}>
           <ScrollTop animations={animations} />
           {state.platforms.size > 0 && <Popover open={navigationOpen} onOpenChange={(open) => { setNavigationOpen(open); if (open) { playTransitionUp() } else { playTransitionDown() } }}>

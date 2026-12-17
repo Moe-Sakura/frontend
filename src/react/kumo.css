@@ -40,7 +40,7 @@
   --sg-active: #af1b91;
   --sg-accent: light-dark(#b50863, #ff8fc9);
 }
-:root[data-theme-color]:not([data-theme-color='kumo-blue']) :is(.search-submit, [form='site-settings'], .result-filter-panel [aria-pressed=true]) {
+:root[data-theme-color]:not([data-theme-color='kumo-blue']) :is(.search-submit, [form='site-settings'], .result-filter-panel [aria-pressed=true], .survey-action) {
   background-color: var(--sg-action);
   --kumo-button-emphasis-bg: var(--sg-action) !important;
   --kumo-button-emphasis-gradient-start: var(--sg-action) !important;
@@ -162,7 +162,7 @@ html body, html.dark body { color: var(--text-color-kumo-default); font-size: 14
 .search-tabs .search-tab[aria-selected=true] { color: white; }
 .search-tabs .search-tab svg { width: 17px; height: 17px; }
 .home-information { display: grid; min-width: 0; gap: 24px; }
-.home-information > *, .results-region .result-card, .result-filter-panel {
+.home-information > *, .results-region .result-card, .result-filter-panel, .survey-invite {
   background: var(--sg-surface);
   box-shadow: var(--sg-shadow);
   border-radius: var(--radius-lg);

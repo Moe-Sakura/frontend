@@ -1,6 +1,6 @@
 import type { VndbInfo } from '@/types/vndb'
 
-export const playlistId = '18725720124'
+export const playlistId = '18731190511'
 const endpoint = import.meta.env.VITE_METING_API || 'https://meting.searchgal.top/api'
 export type Track = { id: string; title: string; artist: string; album?: string; url: string; pic: string; lrc?: string; expectedMs?: number }
 
@@ -44,6 +44,8 @@ export async function loadTracks(type: 'playlist' | 'search', id: string, signal
   const api = new URL(endpoint, window.location.origin)
   api.search = new URLSearchParams({ server: 'netease', type, id, verify: 'duration' }).toString()
   const response = await fetch(api, { signal, credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' })
+  // Meting 对没有曲目的歌单返回 404，其余接口错误仍交给播放器提示。
+  if (type === 'playlist' && response.status === 404) { return [] }
   if (!response.ok) { throw new Error(`Meting ${response.status}`) }
   return parseTracks(await response.json(), api)
 }

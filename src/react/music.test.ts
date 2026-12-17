@@ -1,9 +1,31 @@
 import { expect, it, vi } from 'vitest'
-import { type Track, nextIndex, parseLyrics, findMusic, formatTime, matchesDuration, parseTracks, relatedTracks, shortTitle, workNames } from './music'
+import { type Track, nextIndex, parseLyrics, findMusic, formatTime, loadTracks, matchesDuration, parseTracks, playlistId, relatedTracks, shortTitle, workNames } from './music'
 
 const api = new URL('https://meting.searchgal.top/api')
 const song = (title: string, artist = '') => ({ id: '1', title, artist, pic: '', url: '' })
 const game = { mainName: '夏日口袋', names: ['サマーポケッツ'], originalTitle: 'Summer Pockets' }
+
+it('只请求新的共享歌单，空歌单不回退，接口故障仍可区分', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('window', { location: { origin: 'https://www.searchgal.top' } })
+  try {
+    const load = () => loadTracks('playlist', playlistId, new AbortController().signal)
+    expect(await load()).toEqual([])
+    expect(await load()).toEqual([])
+    await expect(load()).rejects.toThrow('Meting 503')
+    expect(fetch).toHaveBeenCalledTimes(3)
+    for (const [url] of fetch.mock.calls) {
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        server: 'netease', type: 'playlist', id: '18731190511', verify: 'duration',
+      })
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 
 it('只使用当前站点签发的网易云音乐地址，过滤重复或错误行', () => {
   const row = { title: 'song', author: 'artist', url: '/api?server=netease&type=url&id=1&auth=a' }

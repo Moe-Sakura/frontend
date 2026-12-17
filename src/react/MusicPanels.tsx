@@ -90,13 +90,14 @@ export function Lyrics({ track, position, duration, seek }: {
 }
 
 type QueueProps = {
+  playlistMessage: string
   resumePlaylist: boolean; playlist: Track[]; related: Track[]; fetching: boolean; playing: boolean; work: string
   current: Selection; next: Selection | null; follow: boolean
   onFollow: (follow: boolean) => void; onSelect: (item: Selection) => void
   onNext: (item: Selection | null) => void; onRetry: () => void
 }
 
-export function MusicQueue({ resumePlaylist, playlist, related, fetching, playing, current, next, follow, work, onRetry, onFollow, onSelect, onNext }: QueueProps) {
+export function MusicQueue({ resumePlaylist, playlist, playlistMessage, related, fetching, playing, current, next, follow, work, onRetry, onFollow, onSelect, onNext }: QueueProps) {
   const [tab, setTab] = useState(current.source)
   const [filter, setFilter] = useState('')
   const list = useRef<HTMLOListElement>(null)
@@ -154,7 +155,7 @@ export function MusicQueue({ resumePlaylist, playlist, related, fetching, playin
       {rows(following, 'default')}
       {!visible.length && <li className="music-empty">
         {fetching ? m.loading() : !playlist.length && tab === 'default'
-          ? <button type="button" onClick={onRetry}>{m.music_retry()}</button> : m.music_empty()}
+          ? <><span>{playlistMessage}</span><button type="button" onClick={onRetry}>{m.music_retry()}</button></> : m.music_empty()}
       </li>}
     </ol>
     <label className="music-follow">

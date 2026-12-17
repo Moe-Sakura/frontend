@@ -1,6 +1,6 @@
 import { m } from '@/paraglide/messages.js'
 import type { VndbInfo } from '@/types/vndb'
-import { X, AudioLines, ChevronDown, ListMusic, ListOrdered, LoaderCircle, Maximize2, MicVocal, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { X, AudioLines, ChevronDown, ListMusic, ListOrdered, LoaderCircle, Maximize2, MicVocal, Pause, Play, RefreshCw, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { findMusic, formatTime, loadTracks, matchesDuration, type Mode, nextIndex, playlistId, shortTitle, type Track } from './music'
 import { Artwork, Equalizer, Lyrics, MusicQueue, type Selection, type Source } from './MusicPanels'
@@ -36,6 +36,7 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
   const [volume, setVolume] = useState(() => Math.max(0, Math.min(1, Number(stored(volumeKey) ?? 0.55) || 0)))
   const [playlist, setPlaylist] = useState<Track[]>([])
   const [fetching, setFetching] = useState(true)
+  const [playlistFailed, setPlaylistFailed] = useState(false)
   const [related, setRelated] = useState<Track[]>([])
   const [work, setWork] = useState('')
   const [source, setSource] = useState<Source>('default')
@@ -68,7 +69,8 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
   const current = audioQueue[index]
   const playing = status === 'playing'
   const active = playing || status === 'loading'
-  const title = current?.title || (fetching ? m.music_default() : m.music_no_tracks())
+  const playlistMessage = playlistFailed ? m.music_no_tracks() : m.music_playlist_empty()
+  const title = current?.title || (fetching ? m.music_default() : playlistMessage)
 
   // 搜索区滚出视野时吸附到底部，原位置仍占位，避免页面跳动。
   useEffect(() => {
@@ -87,8 +89,13 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
     const timeout = window.setTimeout(() => request.abort(), 20000)
     let disposed = false
     void loadTracks('playlist', playlistId, request.signal)
-      .then(rows => { if (!request.signal.aborted) { fallback.current = rows; setPlaylist(rows) } })
-      .catch(() => {})
+      .then(rows => {
+        if (request.signal.aborted) { return }
+        fallback.current = rows
+        setPlaylist(rows)
+        setPlaylistFailed(false)
+      })
+      .catch(() => { if (!disposed) { setPlaylistFailed(true) } })
       .finally(() => {
         window.clearTimeout(timeout)
         if (!disposed) { setFetching(false) }
@@ -361,6 +368,8 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
   const coverLabel = view === 'cover' ? m.music_lyrics() : !wide ? m.music_cover()
     : view === 'lyrics' ? m.music_queue() : m.music_lyrics()
   const playLabel = !current && !fetching ? m.music_retry() : active ? m.music_pause() : m.music_play()
+  const retryTrack = status === 'blocked' || status === 'error' || (!current && !fetching)
+  const trackAction = retryTrack ? playLabel : m.music_full()
   const notice = hint || (status === 'blocked' ? (source === 'related' ? m.music_blocked() : m.music_start())
     : status === 'error' ? m.music_stalled() : '')
   const context = source === 'related' ? m.music_matched({ query: work }) : m.music_default()
@@ -394,7 +403,7 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
         onClick={() => step(-1)}><SkipBack size={size} fill="currentColor" /></button>
       <button type="button" className="music-play" disabled={disabled} aria-label={playLabel} title={playLabel} onClick={toggle}>
         {!large && <span className="music-ring" style={rangeStyle(progress)} />}
-        <span>{status === 'loading' || disabled ? <LoaderCircle className="animate-spin" size={size + 3} /> : active
+        <span>{status === 'loading' || disabled ? <LoaderCircle className="animate-spin" size={size + 3} /> : !current ? <RefreshCw size={size} /> : active
           ? <Pause size={size + 1} fill="currentColor" /> : <Play size={size + 1} fill="currentColor" />}</span>
       </button>
       <button type="button" className="music-next" disabled={!current} aria-label={m.music_next()} title={m.music_next()}
@@ -408,11 +417,11 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
         onClick={() => setCollapsed(false)}>
         <span className="music-ring" style={rangeStyle(progress)} />
         <Artwork track={current} /><span className="music-dot"><AudioLines size={13} /></span>
-      </button> : <section className="music-bar" aria-label={m.music_player()}>
-        <button type="button" className="music-track" aria-haspopup="dialog"
-          aria-label={`${m.music_full()} · ${title} · ${subtitle}`} title={`${title} · ${m.music_full()}`}
-          onClick={() => { if (status === 'blocked' || status === 'error' || (!current && !fetching)) { toggle() } else { expand('cover') } }}>
-          <span className="music-art"><Artwork track={current} /><span><Maximize2 size={16} /></span></span>
+      </button> : <section className="music-bar" data-empty={!current || undefined} aria-label={m.music_player()}>
+        <button type="button" className="music-track" aria-haspopup={retryTrack ? undefined : 'dialog'}
+          aria-label={current ? `${trackAction} · ${title} · ${subtitle}` : `${trackAction} · ${title}`} title={`${title} · ${trackAction}`}
+          onClick={() => { if (retryTrack) { toggle() } else { expand('cover') } }}>
+          <span className="music-art"><Artwork track={current} /><span>{retryTrack ? <RefreshCw size={16} /> : <Maximize2 size={16} />}</span></span>
           <span className="music-copy">
             <strong>{displayTitle}</strong>
             <small aria-live="polite" data-notice={Boolean(notice)}>{playing && <Equalizer />}{subtitle}</small>
@@ -459,7 +468,7 @@ export function MusicPlayer({ ref, panelOpen }: { ref: Ref<MusicHandle>; panelOp
               </div>
               <div className="music-pane">
                 {view === 'cover' ? null : view === 'lyrics' ? <Lyrics key={current?.id} track={current} position={position} duration={duration} seek={seek} /> :
-                  <MusicQueue key={`${source}:${work}`} resumePlaylist={mode === 'order'} playlist={playlist} related={related} fetching={fetching} playing={playing} work={work}
+                  <MusicQueue key={`${source}:${work}`} resumePlaylist={mode === 'order'} playlist={playlist} playlistMessage={playlistMessage} related={related} fetching={fetching} playing={playing} work={work}
                     current={{ source, index }} next={next} follow={follow} onNext={prioritize} onRetry={() => setFetching(true)}
                     onFollow={on => {
                       if (!on) { cancel() }

@@ -1,6 +1,30 @@
 #results { margin-top: 24px; }
 .results-region, .result-card { scroll-margin-top: max(84px, 66px + env(safe-area-inset-top)); }
 .results-list { contain: layout style; }
+.survey-invite {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.survey-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-lg);
+  color: var(--sg-accent);
+  background: rgba(var(--brand-primary), .12);
+}
+.survey-invite p { color: var(--sg-subtle); margin-top: 2px; font-size: 14px; }
+.survey-invite :is(.survey-action, .survey-dismiss) { min-height: 36px; }
+.survey-invite .survey-dismiss { width: 36px; }
+@media (max-width: 620px) {
+  .survey-invite { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; padding: 14px; gap: 10px; }
+  .survey-invite .survey-action { grid-column: 2 / -1; justify-self: start; }
+  .survey-invite .survey-dismiss { grid-area: 1 / 3; }
+}
 .result-item {
   --sg-item-rgb: 255, 255, 255;
   background: rgba(var(--sg-item-rgb), .6);
