@@ -176,6 +176,7 @@ export class PresenceRoom {
       // 同一个站点的新旧客户端共用人数，只有 /stats 可以累计搜索。
       if (path === '/stats' && !ipKey) { return new Response(null, { status: 403 }) }
       if ((ipKey && !this.takePresence(ipKey, 24, now)) || !this.takePresence('room', 200, now)) { return limited() }
+      this.rememberOnline()
     }
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server, ipKey ? [tag + ipKey] : [])
@@ -245,7 +246,9 @@ export class PresenceRoom {
     await this.scheduleCleanup()
     const now = Date.now()
     const sql = this.ctx.storage.sql
+    this.budgets.init()
     sql.exec('DELETE FROM budgets WHERE expires <= ?', now)
+    sql.exec('DELETE FROM danmaku_budget WHERE expires <= ?', now)
     sql.exec('DELETE FROM mutes WHERE until <= ?', now)
     sql.exec('DELETE FROM ip_mutes WHERE until <= ?', now)
     sql.exec('DELETE FROM reports WHERE closed <= ?', now - 7 * 86400000)
@@ -304,40 +307,68 @@ export class PresenceRoom {
     return sql
   }
 
+  // 休眠后第一次连接变动前，运行时的连接数就是上一次采样后的在线数。
+  rememberOnline(leaving) {
+    if (!this.sample && this.initialOnline === undefined) {
+      this.initialOnline = this.sockets(leaving).length + (leaving ? 1 : 0)
+    }
+  }
+
+  restoreSample(sql) {
+    if (this.sample) { return }
+    const row = sql.exec('SELECT hour,peak,last_online FROM stats_hours ORDER BY hour DESC LIMIT 1').toArray()[0]
+    if (row) {
+      this.sample = { hour: row.hour, peak: row.peak, online: this.initialOnline ?? row.last_online, saved: row.last_online }
+    }
+    this.initialOnline = undefined
+  }
+
   sampleHour(now, online, mode) {
     const hour = Math.floor(now / hourMs)
-    if (!mode && hour === this.sample?.hour && online === this.sample.online) { return }
     const sql = this.historyStore()
-    let peak = online
-    if (hour !== this.sample?.hour) {
-      const previous = sql.exec('SELECT last_online FROM stats_hours ORDER BY hour DESC LIMIT 1').toArray()[0]
-      peak = Math.max(online, previous?.last_online ?? 0)
+    this.restoreSample(sql)
+    const prev = this.sample
+    const same = prev?.hour === hour
+    // 峰值立即落库。峰值以内的波动只广播，跨小时再补齐上一小时的结尾人数。
+    if (same && !mode && online <= prev.peak && (online > 0 || prev.saved === 0)) {
+      prev.online = online
+      return
     }
+    if (prev && !same && prev.saved !== prev.online) {
+      sql.exec('UPDATE stats_hours SET last_online=? WHERE hour=?', prev.online, prev.hour)
+    }
+    const peak = Math.max(online, same ? prev.peak : prev?.online ?? 0)
     sql.exec(
       'INSERT INTO stats_hours(hour,peak,last_online,game,patch) VALUES(?,?,?,?,?) ON CONFLICT(hour) DO UPDATE SET peak=max(peak,excluded.peak),last_online=excluded.last_online,game=game+excluded.game,patch=patch+excluded.patch',
       hour, peak, online, mode === 'game' ? 1 : 0, mode === 'patch' ? 1 : 0,
     )
-    this.sample = { hour, online }
+    this.sample = { hour, online, peak, saved: online }
   }
 
   statsHistory(now) {
     const hour = Math.floor(now / hourMs)
     const sql = this.historyStore()
     const first = sql.exec('SELECT hour FROM stats_hours ORDER BY hour LIMIT 1').toArray()[0]
-    const earlier = sql.exec('SELECT last_online FROM stats_hours WHERE hour <= ? ORDER BY hour DESC LIMIT 1', hour - historyHours).toArray()[0]
+    const earlier = sql.exec('SELECT hour,last_online FROM stats_hours WHERE hour <= ? ORDER BY hour DESC LIMIT 1', hour - historyHours).toArray()[0]
     const rows = sql.exec(
       'SELECT hour,peak,last_online,game,patch FROM stats_hours WHERE hour > ? AND hour <= ? ORDER BY hour',
       hour - historyHours, hour,
     ).toArray()
     const hours = []
     let index = 0
-    let online = earlier?.last_online ?? 0
+    // 仍在延续的空白小时用实际连接数填充，不把已结束时段的峰值带入。
+    if (first && !this.sample) {
+      this.rememberOnline()
+      this.restoreSample(sql)
+    }
+    const carried = row => row && row.hour === this.sample?.hour ? this.sample.online : row?.last_online ?? 0
+    let online = carried(earlier)
     const start = earlier ? hour - historyHours + 1 : rows[0]?.hour ?? hour + 1
     // 只从首次实际采样开始，不把旧版的累计值算作第一个小时的搜索。
     for (let h = start; h <= hour; h++) {
       const row = rows[index]
       if (row?.hour === h) {
-        online = row.last_online
+        online = carried(row)
         hours.push({ peak: row.peak, game: row.game, patch: row.patch })
         index++
       } else {
@@ -434,12 +465,20 @@ export class PresenceRoom {
     this.departures.set(resume, { visitor, timer })
   }
 
-  // 每站独立保存累计值和小时记录，分页只限制单次读取量。
+  // search_totals 保存某小时开始时的基数。旧表没有 hour，升级当天的计数已包含在旧累计中。
   searchTotals() {
     if (!this.totals) {
-      const sql = this.ctx.storage.sql
-      sql.exec('CREATE TABLE IF NOT EXISTS search_totals (id INTEGER PRIMARY KEY, game INTEGER NOT NULL, patch INTEGER NOT NULL)')
-      this.totals = sql.exec('SELECT game,patch FROM search_totals WHERE id=1').toArray()[0] ?? { game: 0, patch: 0 }
+      const sql = this.historyStore()
+      sql.exec('CREATE TABLE IF NOT EXISTS search_totals (id INTEGER PRIMARY KEY, game INTEGER NOT NULL, patch INTEGER NOT NULL, hour INTEGER)')
+      if (!sql.exec('PRAGMA table_info(search_totals)').toArray().some(column => column.name === 'hour')) {
+        sql.exec('ALTER TABLE search_totals ADD COLUMN hour INTEGER')
+      }
+      const row = sql.exec(`
+        SELECT t.hour, t.game + coalesce(h.game, 0) AS game, t.patch + coalesce(h.patch, 0) AS patch
+        FROM search_totals t LEFT JOIN stats_hours h ON h.hour = t.hour WHERE t.id = 1
+      `).toArray()[0]
+      this.baseHour = row?.hour
+      this.totals = { game: row?.game ?? 0, patch: row?.patch ?? 0 }
     }
     return this.totals
   }
@@ -453,16 +492,21 @@ export class PresenceRoom {
     // 只接受模式，单次固定加一。同一地址换连接仍共用限额。
     if (!this.takePresence('search:' + session.ipKey, 20, now) || !this.takePresence('search:room', 250, now)) { return }
     try {
-      this.searchTotals()
-      this.historyStore()
-      this.totals = this.ctx.storage.transactionSync(() => {
-        const totals = this.ctx.storage.sql.exec(
-          'INSERT INTO search_totals(id,game,patch) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET game=game+excluded.game,patch=patch+excluded.patch RETURNING game,patch',
-          mode === 'game' ? 1 : 0, mode === 'patch' ? 1 : 0,
-        ).one()
-        this.sampleHour(now, this.sample?.online ?? this.sockets().length, mode)
-        return totals
+      const totals = this.searchTotals()
+      const hour = Math.floor(now / hourMs)
+      this.rememberOnline()
+      const online = this.sample?.online ?? this.initialOnline
+      this.ctx.storage.transactionSync(() => {
+        if (this.baseHour !== hour) {
+          const sql = this.ctx.storage.sql
+          const current = sql.exec('SELECT game,patch FROM stats_hours WHERE hour=?', hour).toArray()[0]
+          sql.exec('INSERT INTO search_totals(id,game,patch,hour) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET game=excluded.game,patch=excluded.patch,hour=excluded.hour',
+            totals.game - (current?.game ?? 0), totals.patch - (current?.patch ?? 0), hour)
+        }
+        this.sampleHour(now, online, mode)
       })
+      this.baseHour = hour
+      totals[mode]++
     } catch { this.totals = undefined; this.sample = undefined }
     this.queueCount(false)
   }
@@ -491,6 +535,7 @@ export class PresenceRoom {
 
   webSocketClose(ws) {
     const session = ws.deserializeAttachment()
+    if (!session || session.stats) { this.rememberOnline(ws) }
     ws.close()
     if (session?.stats) { this.depart(session) }
     if (!session?.feed) { this.queueCount(Boolean(session && !session.stats)) }
@@ -498,6 +543,7 @@ export class PresenceRoom {
 
   webSocketError(ws) {
     const session = ws.deserializeAttachment()
+    if (!session || session.stats) { this.rememberOnline(ws) }
     if (session?.stats) { this.depart(session) }
     if (!session?.feed) { this.queueCount(Boolean(session && !session.stats)) }
   }

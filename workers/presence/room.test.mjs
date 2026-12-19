@@ -795,3 +795,100 @@ it('机型按当前访问授权展示，撤销时不重新进场，重连不会�
   expect(b.received.flatMap(packet => packet.events ?? [])).toHaveLength(1)
   db.close()
 })
+
+it('同一小时只持久化新峰值，空白小时继承最新在线数，休眠后不继承旧峰值', () => {
+  const { room, db, ctx } = chat()
+  const h = 3600000
+  const writes = () => db.prepare('SELECT total_changes() n').get().n
+  room.sampleHour(h, 9)
+  const baseline = writes()
+  for (const n of [5, 3, 6, 4, 2]) { room.sampleHour(h + 1, n) }
+  expect(writes()).toBe(baseline)
+  expect(room.statsHistory(2 * h).hours.map(row => row.peak)).toEqual([9, 2])
+  const wake = new PresenceRoom(ctx, room.env)
+  expect(wake.statsHistory(2 * h).hours.map(row => row.peak)).toEqual([9, 2])
+  wake.sampleHour(3 * h, 1)
+  wake.sampleHour(3 * h + 1, 4)
+  wake.sampleHour(3 * h + 2, 0)
+  ctx.getWebSockets = () => []
+  expect(new PresenceRoom(ctx, room.env).statsHistory(4 * h).hours.map(row => row.peak)).toEqual([9, 2, 4, 0])
+  db.close()
+})
+
+it('旧累计升级不重复计数，一小时只切换一次基数，跨小时和冷启动不丢历史', () => {
+  vi.useFakeTimers()
+  const { room, ctx, db, a } = chat()
+  const h = 3600000
+  vi.setSystemTime(12 * h)
+  db.exec('CREATE TABLE search_totals (id INTEGER PRIMARY KEY, game INTEGER NOT NULL, patch INTEGER NOT NULL)')
+  db.exec('INSERT INTO search_totals VALUES (1,100,20)')
+  room.sampleHour(Date.now(), 2, 'game')
+  expect(room.searchTotals()).toEqual({ game: 100, patch: 20 })
+  const session = { ipKey: 'ip', stats: true }
+  room.recordSearch(a, session, 'game')
+  const changes = () => db.prepare('SELECT total_changes() n').get().n
+  const before = changes()
+  room.recordSearch(a, session, 'patch')
+  expect(changes() - before).toBe(1)
+  const wake = new PresenceRoom(ctx, room.env)
+  expect(wake.searchTotals()).toEqual({ game: 101, patch: 21 })
+  vi.setSystemTime(14 * h)
+  wake.recordSearch(a, session, 'game')
+  const next = new PresenceRoom(ctx, room.env)
+  expect(next.searchTotals()).toEqual({ game: 102, patch: 21 })
+  expect(next.statsHistory(Date.now()).hours.map(r => [r.game, r.patch])).toEqual([[2, 1], [0, 0], [1, 0]])
+  db.close()
+})
+
+it('弹幕双额度共用一次写入，继承旧限额，拒绝不写入，超出合并容量后仍跨休眠生效', () => {
+  const { room, ctx, db } = chat()
+  const now = Date.now()
+  const session = { ipKey: 'net1', actor: 'user1' }
+  db.prepare('INSERT INTO budgets VALUES(?,?,?)').run('danmaku/visitor/user1', 4, now + 1000)
+  const changes = () => db.prepare('SELECT total_changes() n').get().n
+  const before = changes()
+  expect(room.budgets.take('danmaku', session, now)).toEqual({ network: 1, visitor: 5 })
+  expect(room.budgets.take('danmaku', session, now)).toBeNull()
+  expect(changes() - before).toBe(1)
+  for (let i = 0; i < 90; i++) {
+    expect(room.budgets.take('danmaku', { ipKey: String(i), actor: String(i) }, now)).toBeTruthy()
+  }
+  const wake = new PresenceRoom(ctx, room.env)
+  expect(wake.budgets.take('danmaku', session, now)).toBeNull()
+  expect(wake.budgets.take('danmaku', session, now + 1000)).toEqual({ network: 2, visitor: 1 })
+  expect(wake.budgets.take('danmaku', { ipKey: '89', actor: '89' }, now + 1000)).toEqual({ network: 2, visitor: 2 })
+  db.close()
+})
+
+it('跨小时首个事件是休眠唤醒后的断线时，保留断开前的实际人数', () => {
+  vi.useFakeTimers()
+  const { room, db, a, b, ctx } = chat()
+  const h = 3600000
+  room.sampleHour(h, 7)
+  room.sampleHour(h + 1, 2)
+  vi.setSystemTime(3 * h)
+  const wake = new PresenceRoom(ctx, room.env)
+  a.serializeAttachment({ stats: true })
+  ctx.getWebSockets = () => [b]
+  wake.webSocketClose(a)
+  vi.advanceTimersByTime(151)
+  expect(wake.statsHistory(3 * h).hours.map(row => row.peak)).toEqual([7, 2, 2])
+  db.close()
+})
+
+it('弹幕额度写入失败时不提前扣减，过期清理后恢复空窗口', async () => {
+  vi.useFakeTimers()
+  const { room, db, ctx } = chat()
+  const take = () => room.budgets.take('danmaku', { ipKey: 'net', actor: 'actor' }, Date.now())
+  expect(take()).toEqual({ network: 1, visitor: 1 })
+  const fail = vi.spyOn(ctx.storage, 'transactionSync').mockImplementationOnce(() => { throw new Error('storage') })
+  expect(take).toThrow('storage')
+  fail.mockRestore()
+  expect(take()).toEqual({ network: 2, visitor: 2 })
+  vi.advanceTimersByTime(30001)
+  ctx.storage.setAlarm = vi.fn()
+  await room.alarm()
+  expect(db.prepare('SELECT count(*) n FROM danmaku_budget').get().n).toBe(0)
+  expect(take()).toEqual({ network: 1, visitor: 1 })
+  db.close()
+})

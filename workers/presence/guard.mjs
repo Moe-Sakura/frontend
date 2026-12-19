@@ -10,6 +10,9 @@ const limits = {
   verify: [60, 60, 8, 4],
   manage: [60, 240, 120, 90],
 }
+// 每个计数只包含摘要、次数和到期时间，限制单次序列化开销。
+const maxFeedCounters = 128
+
 export class Budgets {
   constructor(storage) {
     this.storage = storage
@@ -20,31 +23,55 @@ export class Budgets {
     const sql = this.storage.sql
     sql.exec('CREATE TABLE IF NOT EXISTS budgets (k TEXT PRIMARY KEY, n INTEGER NOT NULL, expires INTEGER NOT NULL)')
     sql.exec('CREATE INDEX IF NOT EXISTS budget_expiry ON budgets(expires)')
+    sql.exec('CREATE TABLE IF NOT EXISTS danmaku_budget (id INTEGER PRIMARY KEY, counters TEXT NOT NULL, expires INTEGER NOT NULL)')
   }
 
   take(action, session, now) {
     const [seconds, ...caps] = limits[action]
     const keys = ['room', 'net/' + session.ipKey, 'visitor/' + session.actor]
     const sql = this.storage.sql
+    // 短窗口的弹幕额度合并为一行。超出容量时沿用逐键存储，不丢弃仍有效的额度。
+    const compact = action === 'danmaku'
+    if (compact && !this.feed) {
+      const saved = sql.exec('SELECT counters FROM danmaku_budget WHERE id=1 AND expires>?', now).toArray()[0]
+      this.feed = new Map(saved ? JSON.parse(saved.counters) : [])
+    }
     const rows = []
     const counts = []
     for (const [index, limit] of caps.entries()) {
       if (limit === null) { continue }
       const key = action + '/' + keys[index]
-      let row = this.cache.get(key)
+      let row = this.feed?.get(key) ?? this.cache.get(key)
       if (!row) { row = sql.exec('SELECT n,expires FROM budgets WHERE k=?', key).toArray()[0] }
       if (!row || row.expires <= now) { row = { n: 0, expires: now + seconds * 1000 } }
       if (row.n >= limit) { return null }
       counts[index] = row.n + 1
       rows.push({ key, n: counts[index], expires: row.expires })
     }
+    const next = compact ? new Map([...this.feed].filter(([, row]) => row.expires > now)) : null
+    const separate = []
+    let changed = false
+    for (const { key, n, expires } of rows) {
+      if (next && (next.has(key) || next.size < maxFeedCounters)) {
+        next.set(key, { n, expires })
+        changed = true
+      } else {
+        separate.push({ key, n, expires })
+      }
+    }
     this.storage.transactionSync(() => {
-      for (const row of rows) {
-        sql.exec('INSERT OR REPLACE INTO budgets(k,n,expires) VALUES(?,?,?)', row.key, row.n, row.expires)
+      if (changed) {
+        const expires = Math.max(...Array.from(next.values(), row => row.expires))
+        sql.exec('INSERT INTO danmaku_budget(id,counters,expires) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET counters=excluded.counters,expires=excluded.expires',
+          JSON.stringify([...next]), expires)
+      }
+      for (const row of separate) {
+        sql.exec('INSERT INTO budgets(k,n,expires) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET n=excluded.n,expires=excluded.expires', row.key, row.n, row.expires)
       }
     })
+    if (changed) { this.feed = next }
     if (this.cache.size > 4096) { this.cache.clear() }
-    for (const row of rows) { this.cache.set(row.key, row) }
+    for (const row of separate) { this.cache.set(row.key, row) }
     return { network: counts[1], visitor: counts[2] }
   }
 }
